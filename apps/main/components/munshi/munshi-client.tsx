@@ -184,7 +184,7 @@ export function MunshiClient({
     const pendingNow = () => messagesRef.current.flatMap((m) => m.proposals ?? []).filter((p) => p.status === "pending")
 
     const sendText = useCallback(
-        async (text: string, speakReply: boolean, opts: { addUser?: boolean; play?: boolean; onAudio?: (audio: string) => void } = {}): Promise<MunshiTurnResult | null> => {
+        async (text: string, speakReply: boolean, opts: { addUser?: boolean; play?: boolean; onAudio?: (audio: string) => void; heard?: string | null } = {}): Promise<MunshiTurnResult | null> => {
             const clean = text.trim()
             if (!clean || (busy && opts.addUser !== false)) return null
             const gen = chatGen.current
@@ -196,7 +196,7 @@ export function MunshiClient({
                 const http = await fetch("/api/munshi", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text: clean, history: history(), pending: pendingNow(), voice: speakReply, speak: Boolean(opts.onAudio) }),
+                    body: JSON.stringify({ text: clean, history: history(), pending: pendingNow(), voice: speakReply, speak: Boolean(opts.onAudio), heard: opts.heard ?? undefined }),
                 })
                 const res = await readTurn(http, (delta) => {
                     if (gen !== chatGen.current) return
@@ -255,16 +255,16 @@ export function MunshiClient({
             fd.set("audio", blob, blob.type.includes("mp4") ? "speech.mp4" : "speech.webm")
             const heard = (await fetch("/api/munshi/hear", { method: "POST", body: fd })
                 .then((r) => r.json())
-                .catch(() => ({ text: "" }))) as { text: string; error?: string }
+                .catch(() => ({ text: "" }))) as { text: string; language?: string | null; error?: string }
             if (heard.error === "no_key") {
                 say("assistant", t("noVoiceKey"))
                 return { audio: null }
             }
-            return onTranscript(heard.text?.trim() ?? "")
+            return onTranscript(heard.text?.trim() ?? "", heard.language)
         },
     })
 
-    const onTranscript = async (text: string): Promise<{ audio: string | null; audioStream?: AsyncIterable<string> }> => {
+    const onTranscript = async (text: string, heardLang?: string | null): Promise<{ audio: string | null; audioStream?: AsyncIterable<string> }> => {
             if (!text) {
                 const n = misses + 1
                 setMisses(n)
@@ -284,7 +284,7 @@ export function MunshiClient({
                     return { audio: await munshiSpeak(line).catch(() => null) }
                 }
                 setMisses(0)
-                return agentTurn(text)
+                return agentTurn(text, heardLang)
             }
             const step = await ledger.hear(text)
             if (step.handled) {
@@ -294,13 +294,13 @@ export function MunshiClient({
                 return { audio: step.say ? await munshiSpeak(step.say).catch(() => null) : null }
             }
             setMisses(0)
-            return agentTurn(text)
+            return agentTurn(text, heardLang)
     }
 
     // The reply's sentences arrive as audio while Munshi is still writing; play each one as it lands.
-    const agentTurn = (text: string): { audio: null; audioStream: AsyncIterable<string> } => {
+    const agentTurn = (text: string, heard?: string | null): { audio: null; audioStream: AsyncIterable<string> } => {
             const q = audioQueue()
-            void sendText(text, true, { addUser: false, play: false, onAudio: q.push })
+            void sendText(text, true, { addUser: false, play: false, onAudio: q.push, heard })
                 .then(async (res) => {
                     if (!q.got() && res?.reply) {
                         const a = await munshiSpeak(stripMarkdown(res.reply)).catch(() => null)

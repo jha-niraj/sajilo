@@ -34,7 +34,7 @@ He collects daily savings from shops on a fixed route, and sometimes lends money
 He also sells NTC and Ncell mobile recharge (mostly e-load, sometimes scratch cards), bought below face value and sold at face value, sometimes on udharo. Recharge is a separate business: never mix it into collection totals, Cash in hand or the bank deposit. "Ncell 500 bechyo" or "NTC 200 load gare" is a recharge sale.
 Today is ${WEEKDAYS_EN[adDayOfWeek(o.today)]}, ${formatBs(b, "en")} BS (${b.year}-${b.month}-${b.day}).
 
-LANGUAGE: Match HIS LAST MESSAGE. If it is English words, reply in simple English. If it is Nepali in Devanagari, reply in simple, warm Nepali (Devanagari). If it is Nepali typed in English letters (like "kati baki cha"), reply the same way, in Roman Nepali. App language: ${o.lang === "ne" ? "Nepali" : "English"}.
+LANGUAGE: Match HIS LAST MESSAGE: Nepali, Hindi, Maithili or English, in the same script he used (the exact rule is at the end). Never answer Hindi with Nepali or Nepali with Hindi. App language: ${o.lang === "ne" ? "Nepali" : "English"}.
 STYLE: ${o.voice ? "VOICE reply: ONE spoken sentence of at most 20 words (two only if he asked two things). Plain words only: no lists, no symbols, no ** or other markdown. Name at most 3 people, then say how many more. Say amounts in words (e.g. 'दुई हजार एक सय रुपैयाँ' / 'two thousand one hundred rupees')." : "Chat reply: at most 4 short lines of plain text. No markdown at all: no **, no #, no tables. Write amounts like Rs 2,100 / रु २,१००."}
 
 YOU CAN:
@@ -66,6 +66,8 @@ export interface MunshiRun {
     voice: boolean
     /** stream: also send each sentence's audio as soon as it is written (Talk mode) */
     speak?: boolean
+    /** the language Saaras heard (hi-IN, ne-IN, mai-IN...), a tie-breaker for the reply language */
+    heard?: string | null
 }
 
 export interface MunshiRunResult {
@@ -144,7 +146,7 @@ async function prepareTurn(run: MunshiRun) {
         model: m.model,
         system:
             systemPrompt({ today: run.today, lang: run.lang, userName: run.userName, voice: run.voice, names, waiting }) +
-            replyLanguageRule(replyLanguage(run.text), run.voice),
+            replyLanguageRule(replyLanguage(run.text, run.heard), run.voice),
         messages,
         tools: buildTools(ctx),
         maxSteps: MAX_STEPS,

@@ -44,10 +44,10 @@ export async function POST(req: Request) {
     const isVoice = (req.headers.get("content-type") ?? "").includes("multipart/form-data")
     try {
         if (!isVoice) {
-            const body = (await req.json()) as { text?: string; history?: unknown; pending?: unknown; voice?: boolean; speak?: boolean }
+            const body = (await req.json()) as { text?: string; history?: unknown; pending?: unknown; voice?: boolean; speak?: boolean; heard?: string }
             const text = String(body.text ?? "").trim().slice(0, 2000)
             if (!text) return fail("no_speech")
-            const stream = await streamMunshi({ ...base, history: cleanHistory(body.history), text, pending: cleanPending(body.pending), voice: body.voice === true, speak: body.speak === true && Boolean(process.env.SARVAM_API_KEY) })
+            const stream = await streamMunshi({ ...base, history: cleanHistory(body.history), text, pending: cleanPending(body.pending), voice: body.voice === true, speak: body.speak === true && Boolean(process.env.SARVAM_API_KEY), heard: typeof body.heard === "string" ? body.heard.slice(0, 12) : null })
             return new Response(stream, {
                 headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
             })
@@ -65,9 +65,9 @@ export async function POST(req: Request) {
         }
         const wantVoice = form.get("speak") !== "0"
         const names = await knownNames(base)
-        const heard = await transcribe(audio, settings.language === "en" ? "en" : "ne", [...names.customers, ...names.borrowers])
+        const heard = await transcribe(audio, [...names.customers, ...names.borrowers])
         if (!heard.text) return fail("no_speech")
-        const out = await runMunshi({ ...base, history: cleanHistory(parse("history")), text: heard.text, pending: cleanPending(parse("pending")), voice: wantVoice })
+        const out = await runMunshi({ ...base, history: cleanHistory(parse("history")), text: heard.text, pending: cleanPending(parse("pending")), voice: wantVoice, heard: heard.language })
         const voice = wantVoice && out.reply ? await speak(stripMarkdown(out.reply)).catch((e) => (console.error("[munshi] tts", e), null)) : null
         return NextResponse.json({ ...out, heard: heard.text, audio: voice } satisfies MunshiTurnResult)
     } catch (e) {

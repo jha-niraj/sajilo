@@ -8,15 +8,19 @@ function key(): string {
     return k
 }
 
-/** Speech -> text with Saaras v4. `keyterms` bias recognition toward his customers' names. */
-export async function transcribe(audio: Blob, lang: "ne" | "en", keyterms: string[]): Promise<{ text: string; language: string | null }> {
+/**
+ * Speech -> text with Saaras v4, language detected by Sarvam (he may speak Nepali, Hindi, Maithili or
+ * English, and a tester Hindi); the detected code comes back as `language`. `keyterms` bias
+ * recognition toward his customers' names.
+ */
+export async function transcribe(audio: Blob, keyterms: string[]): Promise<{ text: string; language: string | null }> {
     // Browsers label recordings "audio/webm;codecs=opus"; Sarvam only accepts the bare type.
     const type = (audio.type.split(";")[0] || "audio/webm").trim()
     const clean = new Blob([await audio.arrayBuffer()], { type })
     const form = new FormData()
     form.append("file", clean, type.includes("mp4") ? "speech.mp4" : type.includes("ogg") ? "speech.ogg" : "speech.webm")
     form.append("model", "saaras:v4")
-    form.append("language_code", lang === "ne" ? "ne-IN" : "unknown")
+    form.append("language_code", "unknown")
     // Sarvam refuses the whole request when a keyterm repeats (a customer who is also an udharo person).
     const seen = new Set<string>()
     const terms = keyterms

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server"
 import { getSession } from "@/lib/session"
-import { getSettings } from "@/lib/collection/server"
 import { activeCustomers, knownNames } from "@/lib/munshi/agenttools/resolve"
 import { transcribe } from "@/lib/munshi/speech"
 
@@ -16,9 +15,9 @@ export async function POST(req: Request) {
     if (!process.env.SARVAM_API_KEY) return NextResponse.json({ text: "", error: "no_key" })
     if (!(audio instanceof Blob) || audio.size < 800 || audio.size > MAX_AUDIO_BYTES) return NextResponse.json({ text: "" })
     try {
-        const [settings, names, customers] = await Promise.all([getSettings(collectorId), knownNames({ collectorId }), activeCustomers({ collectorId })])
+        const [names, customers] = await Promise.all([knownNames({ collectorId }), activeCustomers({ collectorId })])
         const terms = [...names.customers, ...customers.flatMap((c) => c.aliases), ...names.borrowers]
-        const heard = await transcribe(audio, settings.language === "ne" ? "ne" : "en", terms)
+        const heard = await transcribe(audio, terms)
         return NextResponse.json({ text: heard.text, language: heard.language })
     } catch (e) {
         console.error("[munshi] hear failed", e)
