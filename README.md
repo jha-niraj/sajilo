@@ -19,10 +19,12 @@ Open http://localhost:3100. No secret keys are needed: Docker runs Postgres, a l
 
 - **Sign in:** http://localhost:3100/login, phone `9503517330`, PIN `3110` (12 customers, a month of history, two udharo people).
 - **Works without keys:** landing page, sign-in, Today's tick list, finish day, month register and print, customers, loans and the interest calculator, recharge stock.
-- **Needs a key:** Munshi voice (Sarvam) shows "key not set" and the AI chat shows "AI key missing". To try them, start with your own keys:
+- **Needs a key:** Munshi voice (Sarvam) shows "key not set" and the AI chat shows "AI key missing". To try them, put your own keys in a `.env` file next to `docker-compose.yml` (Docker reads it by itself):
   ```bash
-  SARVAM_API_KEY=... ANTHROPIC_API_KEY=... docker compose up --build
+  cp .env.example .env      # then fill SARVAM_API_KEY and/or ANTHROPIC_API_KEY
+  docker compose up --build
   ```
+  (`ls -a` shows the file; Finder hides names that start with a dot.)
   Voice needs Chrome and microphone access (localhost counts as secure).
 - **Reset the demo:** `docker compose down -v && docker compose up`.
 
