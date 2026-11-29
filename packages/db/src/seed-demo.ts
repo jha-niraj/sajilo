@@ -27,6 +27,8 @@ const CUSTOMERS: [string, number][] = [
 ]
 
 /** Who missed which day (days back from today): shop closed, no money, or simply not marked. */
+const HISTORY_DAYS = 30
+
 const MISSES: Record<string, Record<number, 'shop_closed' | 'no_money' | 'skip'>> = {
     'Ram Babu': { 2: 'shop_closed' },
     'Sita Kumari': { 1: 'no_money', 3: 'skip' },
@@ -78,14 +80,21 @@ async function main() {
         name,
         defaultAmount: amount,
         routeOrder: i + 1,
-        startDate: addDays(today, -30),
+        startDate: addDays(today, -HISTORY_DAYS),
         aliases: name === 'Rajesh Kirana' ? ['rajesh dukan'] : [],
     }))
     await db.insert(customer).values(rows)
 
+    // A month of history: everyone paid on working days, with a few misses in the last five days,
+    // so the dues Munshi reports are the real ones, not empty days.
+    const [settings] = await db.select({ workingDays: collectorSettings.workingDays }).from(collectorSettings).where(eq(collectorSettings.userId, me))
+    const working = new Set(settings?.workingDays ?? [0, 1, 2, 3, 4, 5, 6])
     const entries: (typeof collectionEntry.$inferInsert)[] = []
-    for (let back = 5; back >= 1; back--) {
+    const closed: string[] = []
+    for (let back = HISTORY_DAYS; back >= 1; back--) {
         const date = addDays(today, -back)
+        if (!working.has(new Date(`${date}T12:00:00Z`).getUTCDay())) continue
+        if (back >= 2) closed.push(date)
         for (const c of rows) {
             const miss = MISSES[c.name]?.[back]
             if (miss === 'skip') continue
@@ -100,10 +109,8 @@ async function main() {
             })
         }
     }
-    await db.insert(collectionEntry).values(entries)
-    await db.insert(collectionDay).values(
-        [5, 4, 3, 2].map((back) => ({ collectorId: me, date: addDays(today, -back), lockedAt: at(addDays(today, -back), 19) })),
-    )
+    for (let i = 0; i < entries.length; i += 200) await db.insert(collectionEntry).values(entries.slice(i, i + 200))
+    await db.insert(collectionDay).values(closed.map((date) => ({ collectorId: me, date, lockedAt: at(date, 19) })))
 
     const ramesh = rows.find((r) => r.name === 'Ramesh')!
     const rameshPerson = `cust:${ramesh.id}`

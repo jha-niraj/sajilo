@@ -17,7 +17,7 @@ docker compose up --build        # first build takes a few minutes
 
 Open http://localhost:3100. No secret keys are needed: Docker runs Postgres, a local Neon HTTP proxy (the app uses Neon's HTTP driver) and the app, creates the tables and loads a demo book.
 
-- **Sign in:** http://localhost:3100/login, phone `9503517330`, PIN `3110` (12 customers, five days of history, two udharo people).
+- **Sign in:** http://localhost:3100/login, phone `9503517330`, PIN `3110` (12 customers, a month of history, two udharo people).
 - **Works without keys:** landing page, sign-in, Today's tick list, finish day, month register and print, customers, loans and the interest calculator, recharge stock.
 - **Needs a key:** Munshi voice (Sarvam) shows "key not set" and the AI chat shows "AI key missing". To try them, start with your own keys:
   ```bash
