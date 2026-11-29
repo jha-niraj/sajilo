@@ -47,9 +47,9 @@ export function ProposalCard({
     return (
         <motion.div
             layout
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             className={cn(
                 "overflow-hidden rounded-[22px] bg-card ring-1",
                 pending ? "ring-saffron/40 shadow-[0_12px_30px_-18px_rgb(200_97_31/0.6)]" : "ring-line",
@@ -81,7 +81,7 @@ export function ProposalCard({
                         type="button"
                         disabled={busy}
                         onClick={onCancel}
-                        className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-paper-2 font-semibold text-ink-2 disabled:opacity-50"
+                        className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-card font-semibold text-ink-2 ring-1 ring-line transition-colors active:bg-paper-2 disabled:opacity-50"
                     >
                         <X className="h-4 w-4" /> {t("cancel")}
                     </button>
@@ -89,7 +89,7 @@ export function ProposalCard({
                         type="button"
                         disabled={busy}
                         onClick={onConfirm}
-                        className="flex h-12 items-center justify-center gap-1.5 rounded-xl bg-paid font-semibold text-white disabled:opacity-50"
+                        className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-ink font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition-[background-color,transform] active:scale-[0.98] active:bg-black disabled:opacity-50"
                     >
                         <Check className="h-5 w-5" strokeWidth={3} /> {t("confirm")}
                     </button>

@@ -9,6 +9,8 @@ import { knownNames } from "./agenttools/resolve"
 import type { MunshiToolContext } from "./agenttools/types"
 import type { MunshiMessage, MunshiStreamFrame, Proposal, ProposalKind } from "./types"
 import { replyLanguage, replyLanguageRule } from "./reply-language"
+import { stripMarkdown } from "./plain-text"
+import { speak } from "./speech"
 
 const MAX_STEPS = 5
 const HISTORY_LIMIT = 16
@@ -33,7 +35,7 @@ He also sells NTC and Ncell mobile recharge (mostly e-load, sometimes scratch ca
 Today is ${WEEKDAYS_EN[adDayOfWeek(o.today)]}, ${formatBs(b, "en")} BS (${b.year}-${b.month}-${b.day}).
 
 LANGUAGE: Match HIS LAST MESSAGE. If it is English words, reply in simple English. If it is Nepali in Devanagari, reply in simple, warm Nepali (Devanagari). If it is Nepali typed in English letters (like "kati baki cha"), reply the same way, in Roman Nepali. App language: ${o.lang === "ne" ? "Nepali" : "English"}.
-STYLE: ${o.voice ? "VOICE reply: ONE short spoken sentence (two only if he asked for several things). No lists, no symbols, no markdown. Name at most 3 people, then say how many more. Say amounts in words (e.g. 'दुई हजार एक सय रुपैयाँ' / 'two thousand one hundred rupees')." : "Chat reply: at most 4 short lines of plain text. No markdown at all: no **, no #, no tables. Write amounts like Rs 2,100 / रु २,१००."}
+STYLE: ${o.voice ? "VOICE reply: ONE spoken sentence of at most 20 words (two only if he asked two things). Plain words only: no lists, no symbols, no ** or other markdown. Name at most 3 people, then say how many more. Say amounts in words (e.g. 'दुई हजार एक सय रुपैयाँ' / 'two thousand one hundred rupees')." : "Chat reply: at most 4 short lines of plain text. No markdown at all: no **, no #, no tables. Write amounts like Rs 2,100 / रु २,१००."}
 
 YOU CAN:
 ${capabilityList()}
@@ -62,6 +64,8 @@ export interface MunshiRun {
     text: string
     pending: Proposal[]
     voice: boolean
+    /** stream: also send each sentence's audio as soon as it is written (Talk mode) */
+    speak?: boolean
 }
 
 export interface MunshiRunResult {
@@ -75,7 +79,7 @@ const samePayload = (a: Record<string, unknown>, b: Record<string, unknown>) =>
 
 /** Everything one turn needs, shared by the full-reply (voice) and streaming (chat) paths. */
 async function prepareTurn(run: MunshiRun) {
-    const m = munshiModel()
+    const m = munshiModel({ fast: run.voice })
     if (!m) throw new Error("NO_LLM")
 
     const waiting = run.pending.filter((p) => p.status === "pending")
@@ -165,6 +169,9 @@ async function prepareTurn(run: MunshiRun) {
     return { options, finish }
 }
 
+/** A finished sentence at the start of the text: up to . ! ? । or a line break, then space. */
+const SENTENCE = /^([\s\S]*?[.!?।\n])(\s+)/
+
 /** One turn, whole reply at once (voice: the reply is spoken, so it is needed in full). */
 export async function runMunshi(run: MunshiRun): Promise<MunshiRunResult> {
     const { options, finish } = await prepareTurn(run)
@@ -185,6 +192,18 @@ export async function streamMunshi(run: MunshiRun): Promise<ReadableStream<Uint8
             let text = ""
             let gap = false
             let failed: unknown = null
+            // Talk mode: each finished sentence goes to Bulbul at once; the audio frames still go out in order.
+            let unspoken = ""
+            let spoken: Promise<void> = Promise.resolve()
+            const sayNow = (sentence: string) => {
+                const clean = stripMarkdown(sentence).trim()
+                if (!run.speak || !/[\p{L}\p{N}]/u.test(clean)) return
+                const audio = speak(clean).catch(() => null)
+                spoken = spoken.then(async () => {
+                    const a = await audio
+                    if (a) send({ type: "audio", audio: a })
+                })
+            }
             try {
                 const result = streamText({ ...options, onError: ({ error }) => void (failed = error) })
                 for await (const part of result.fullStream) {
@@ -193,6 +212,11 @@ export async function streamMunshi(run: MunshiRun): Promise<ReadableStream<Uint8
                         gap = false
                         text += delta
                         send({ type: "text", delta })
+                        unspoken += delta
+                        for (let m = SENTENCE.exec(unspoken); m; m = SENTENCE.exec(unspoken)) {
+                            sayNow(m[1]!)
+                            unspoken = unspoken.slice(m[0].length)
+                        }
                     } else if (part.type === "step-finish") {
                         gap = true
                     } else if (part.type === "error") {
@@ -200,6 +224,8 @@ export async function streamMunshi(run: MunshiRun): Promise<ReadableStream<Uint8
                     }
                 }
                 if (failed && !text) throw failed
+                sayNow(unspoken)
+                await spoken
                 send({ type: "done", result: finish(text, await result.usage.catch(() => undefined)) })
             } catch (e) {
                 console.error("[munshi] stream failed", e)

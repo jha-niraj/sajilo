@@ -60,14 +60,14 @@ export function VoiceCards({
                 ))}
             </AnimatePresence>
             <div className="grid grid-cols-[1fr_2fr] gap-2">
-                <button type="button" disabled={busy} onClick={onCancel} className="flex h-14 items-center justify-center gap-1.5 rounded-2xl bg-paper-2 text-[16px] font-semibold text-ink-2 disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={onCancel} className="flex h-14 items-center justify-center gap-1.5 rounded-full bg-card text-[16px] font-semibold text-ink-2 ring-1 ring-line transition-colors active:bg-paper-2 disabled:opacity-50">
                     <X className="h-5 w-5" /> {t("cancel")}
                 </button>
                 <button
                     type="button"
                     disabled={busy || !ready}
                     onClick={onConfirm}
-                    className="flex h-14 items-center justify-center gap-1.5 rounded-2xl bg-paid text-[17px] font-semibold text-white disabled:opacity-40"
+                    className="flex h-14 items-center justify-center gap-1.5 rounded-full bg-ink text-[17px] font-semibold text-paper shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] transition-[background-color,transform] active:scale-[0.98] active:bg-black disabled:opacity-40"
                 >
                     <Check className="h-5 w-5" strokeWidth={3} /> {cards.length > 1 ? t("vcSaveAll", { count: cards.length }) : t("vcSave")}
                 </button>
@@ -102,10 +102,10 @@ function CardRow({ c, book, onEdit, onPick, onType }: { c: VoiceCard; book: Voic
     return (
         <motion.div
             layout
-            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
             className={cn("overflow-hidden rounded-[22px] bg-card ring-1", need ? "ring-saffron/60" : warn ? "ring-miss/40" : "ring-line")}
         >
             <div className="flex items-start gap-3 p-4">

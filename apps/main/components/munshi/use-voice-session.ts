@@ -5,7 +5,8 @@ import type { OrbState } from "./orb"
 
 const SPEECH_RMS = 0.045
 const SILENCE_RMS = 0.02
-const SILENCE_AFTER_SPEECH_MS = 1100
+// He pauses between a name and an amount; two seconds of quiet means he has finished.
+const SILENCE_AFTER_SPEECH_MS = 2000
 const NO_SPEECH_TIMEOUT_MS = 8000
 const MAX_UTTERANCE_MS = 25_000
 
@@ -26,7 +27,7 @@ export function useVoiceSession({
     onUtterance,
 }: {
     /** Send his speech; resolve with Munshi's audio (base64 mp3) or null */
-    onUtterance: (audio: Blob) => Promise<{ audio?: string | null; endSession?: boolean } | null>
+    onUtterance: (audio: Blob) => Promise<{ audio?: string | null; audioStream?: AsyncIterable<string>; endSession?: boolean } | null>
 }) {
     const [status, setStatus] = useState<VoiceStatus>("off")
     const [error, setError] = useState<string | null>(null)
@@ -114,6 +115,12 @@ export function useVoiceSession({
                     return
                 }
                 if (res?.audio) await play(res.audio)
+                if (res?.audioStream) {
+                    for await (const a of res.audioStream) {
+                        if (!activeRef.current) break
+                        await play(a)
+                    }
+                }
                 if (activeRef.current) void listen()
             }
             if (rec.state !== "inactive") rec.stop()

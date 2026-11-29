@@ -62,6 +62,7 @@ export const mai: Record<DictKey, string> = {
     modeVoice: "Bolu",
     modeChat: "Likhu",
     tapToTalk: "Gola dabau aa bolu",
+    vcSpeak: "Bolu",
     listening: "Sunait chhi...",
     thinking: "Sochait chhi...",
     speaking: "Bajait chhi - rokai lel dabau",

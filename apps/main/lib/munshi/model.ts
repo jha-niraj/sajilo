@@ -23,8 +23,8 @@ const isKeyRefused = (e: unknown) => {
  * A provider that refuses its key falls through to the next one, so one expired key does not take
  * Munshi down while another works. Used by Munshi and by the scan reader.
  */
-export function munshiModel(): MunshiModel | null {
-    const chain = candidates().filter((m) => !refused.has(m.provider))
+export function munshiModel(o: { fast?: boolean } = {}): MunshiModel | null {
+    const chain = candidates(o.fast).filter((m) => !refused.has(m.provider))
     const first = chain[0]
     if (!first || chain.length === 1) return first ?? null
     const next = async <T>(call: (m: MunshiModel) => PromiseLike<T>): Promise<T> => {
@@ -52,12 +52,13 @@ export function munshiModel(): MunshiModel | null {
     return { ...first, model }
 }
 
-function candidates(): MunshiModel[] {
+/** fast: Claude Haiku 5.5 for spoken turns, where the first word out matters more than depth. */
+function candidates(fast = false): MunshiModel[] {
     const out: MunshiModel[] = []
     if (process.env.ANTHROPIC_API_KEY) {
         const anthropic = createAnthropic({
             apiKey: process.env.ANTHROPIC_API_KEY,
-            // Sonnet 5.5 rejects `temperature`, and AI SDK v4 always sends one (0 when unset); drop it.
+            // Sonnet 5.5 and Haiku 5.5 reject `temperature`, and AI SDK v4 always sends one (0 when unset); drop it.
             // Effort `low`: Munshi answers short bookkeeping turns that are often spoken, so speed wins.
             fetch: async (input, init) => {
                 if (init?.body && typeof init.body === "string") {
@@ -69,7 +70,8 @@ function candidates(): MunshiModel[] {
                 return fetch(input, init)
             },
         })
-        out.push({ model: anthropic("claude-sonnet-5-5"), id: "claude-sonnet-5-5", provider: "anthropic" })
+        const id = fast ? "claude-haiku-5-5" : "claude-sonnet-5-5"
+        out.push({ model: anthropic(id), id, provider: "anthropic" })
     }
     if (process.env.OPENAI_API_KEY) {
         // `strict` makes OpenAI return token usage, which logAiUsage records.
@@ -95,7 +97,7 @@ function candidates(): MunshiModel[] {
     return out
 }
 
-/** Claude Sonnet 5.5 rejects `temperature` (the fetch above also strips the SDK's default); other models take it. */
+/** Claude Sonnet 5.5 and Haiku 5.5 reject `temperature` (the fetch above also strips the SDK's default); other models take it. */
 export function samplingFor(m: MunshiModel, temperature: number): { temperature?: number } {
     return m.provider === "anthropic" ? {} : { temperature }
 }

@@ -61,5 +61,7 @@ export interface MunshiTurnResult {
 /** One line of the streamed chat reply (POST /api/munshi with JSON) */
 export type MunshiStreamFrame =
     | { type: "text"; delta: string }
+    /** Talk mode: one sentence of the reply as mp3 (base64), in order */
+    | { type: "audio"; audio: string }
     | { type: "done"; result: Omit<MunshiTurnResult, "heard" | "audio" | "error"> }
     | { type: "error" }

@@ -44,10 +44,10 @@ export async function POST(req: Request) {
     const isVoice = (req.headers.get("content-type") ?? "").includes("multipart/form-data")
     try {
         if (!isVoice) {
-            const body = (await req.json()) as { text?: string; history?: unknown; pending?: unknown; voice?: boolean }
+            const body = (await req.json()) as { text?: string; history?: unknown; pending?: unknown; voice?: boolean; speak?: boolean }
             const text = String(body.text ?? "").trim().slice(0, 2000)
             if (!text) return fail("no_speech")
-            const stream = await streamMunshi({ ...base, history: cleanHistory(body.history), text, pending: cleanPending(body.pending), voice: body.voice === true })
+            const stream = await streamMunshi({ ...base, history: cleanHistory(body.history), text, pending: cleanPending(body.pending), voice: body.voice === true, speak: body.speak === true && Boolean(process.env.SARVAM_API_KEY) })
             return new Response(stream, {
                 headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
             })

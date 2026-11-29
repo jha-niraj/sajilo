@@ -20,8 +20,8 @@ export interface BookRow {
 
 /** Today's snapshot (fills missing rows), every active customer in route order and their ledgers. */
 export async function collectionBook(ctx: Pick<MunshiToolContext, "collectorId" | "today">) {
-    const snap = await getDaySnapshot(ctx.collectorId, ctx.today)
-    const customers = (await activeCustomers(ctx)).filter((c) => c.startDate <= ctx.today)
+    const [snap, active] = await Promise.all([getDaySnapshot(ctx.collectorId, ctx.today), activeCustomers(ctx)])
+    const customers = active.filter((c) => c.startDate <= ctx.today)
     const entries = await entriesUpTo(
         customers.map((c) => c.id),
         ctx.today,

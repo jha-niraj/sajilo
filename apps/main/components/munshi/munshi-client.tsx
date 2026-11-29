@@ -184,7 +184,7 @@ export function MunshiClient({
     const pendingNow = () => messagesRef.current.flatMap((m) => m.proposals ?? []).filter((p) => p.status === "pending")
 
     const sendText = useCallback(
-        async (text: string, speakReply: boolean, opts: { addUser?: boolean; play?: boolean } = {}): Promise<MunshiTurnResult | null> => {
+        async (text: string, speakReply: boolean, opts: { addUser?: boolean; play?: boolean; onAudio?: (audio: string) => void } = {}): Promise<MunshiTurnResult | null> => {
             const clean = text.trim()
             if (!clean || (busy && opts.addUser !== false)) return null
             const gen = chatGen.current
@@ -196,7 +196,7 @@ export function MunshiClient({
                 const http = await fetch("/api/munshi", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ text: clean, history: history(), pending: pendingNow(), voice: speakReply }),
+                    body: JSON.stringify({ text: clean, history: history(), pending: pendingNow(), voice: speakReply, speak: Boolean(opts.onAudio) }),
                 })
                 const res = await readTurn(http, (delta) => {
                     if (gen !== chatGen.current) return
@@ -207,7 +207,7 @@ export function MunshiClient({
                     } else {
                         setMessages((ms) => ms.map((m) => (m.id === replyId ? { ...m, content: m.content + delta } : m)))
                     }
-                })
+                }, (audio) => gen === chatGen.current && opts.onAudio?.(audio))
                 if (gen !== chatGen.current) return null
                 applyResult(res, undefined, undefined, started ? replyId : undefined)
                 if (speakReply && res.reply && opts.play !== false) {
@@ -264,7 +264,7 @@ export function MunshiClient({
         },
     })
 
-    const onTranscript = async (text: string): Promise<{ audio: string | null }> => {
+    const onTranscript = async (text: string): Promise<{ audio: string | null; audioStream?: AsyncIterable<string> }> => {
             if (!text) {
                 const n = misses + 1
                 setMisses(n)
@@ -280,8 +280,17 @@ export function MunshiClient({
                 return { audio: step.say ? await munshiSpeak(step.say).catch(() => null) : null }
             }
             setMisses(0)
-            const res = await sendText(text, true, { addUser: false, play: false })
-            return { audio: res?.reply ? await munshiSpeak(stripMarkdown(res.reply)).catch(() => null) : null }
+            // The reply's sentences arrive as audio while Munshi is still writing; play each one as it lands.
+            const q = audioQueue()
+            void sendText(text, true, { addUser: false, play: false, onAudio: q.push })
+                .then(async (res) => {
+                    if (!q.got() && res?.reply) {
+                        const a = await munshiSpeak(stripMarkdown(res.reply)).catch(() => null)
+                        if (a) q.push(a)
+                    }
+                })
+                .finally(q.end)
+            return { audio: null, audioStream: q }
     }
 
     const today = nepalToday()
@@ -667,16 +676,13 @@ function VoiceView(props: {
                 ? t("speaking")
                 : t("tapToTalk")
     const latest = props.pending.at(-1)
-    // The orb stays in the middle of the screen; cards open below it and only scroll as far as needed to show them.
-    const below = useRef<HTMLDivElement>(null)
-    const opened = `${props.ledgerCards.length}:${latest?.id ?? ""}:${props.showUnpaid ? 1 : 0}`
-    useEffect(() => {
-        if (opened === "0::0") return
-        const id = window.setTimeout(() => below.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80)
-        return () => window.clearTimeout(id)
-    }, [opened])
+    const proposal = latest && (latest.status === "pending" || props.confirming === latest.id) ? latest : null
+    const cards = props.book && props.ledgerCards.length > 0
+    const unpaid = props.showUnpaid && props.book && props.book.unpaid.length > 0
+    const sheet = Boolean(cards || proposal || unpaid)
 
     return (
+        <>
         <ScrollArea orientation="vertical" className="min-h-0 flex-1">
             <div className="flex min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col items-center px-5 [--orb:min(62vw,34dvh,270px)]">
             <div className="flex flex-col items-center pb-4 pt-[max(1rem,calc((100dvh-10rem-env(safe-area-inset-bottom)-var(--orb))/2-1.75rem))]">
@@ -690,10 +696,10 @@ function VoiceView(props: {
                 <AnimatePresence mode="wait">
                     <motion.p
                         key={label}
-                        initial={{ opacity: 0, y: 6 }}
+                        initial={{ opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.2 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.14 }}
                         className="mt-6 flex items-center gap-2 text-[14px] font-medium text-ink-2"
                     >
                         {props.orbState === "listening" && <span className="h-2 w-2 animate-pulse rounded-full bg-miss" />}
@@ -702,40 +708,20 @@ function VoiceView(props: {
                     </motion.p>
                 </AnimatePresence>
 
-                <div className="mt-4 min-h-[72px] w-full max-w-md text-center">
+                {/* Talk shows only what he said; Munshi answers out loud (the words stay in the chat). */}
+                <div className="mt-4 min-h-12 w-full max-w-md text-center">
                     {props.offline && props.partial && props.orbState === "listening" ? (
                         <p className="line-clamp-2 text-[15px] text-ink-2">{props.partial}</p>
                     ) : (
-                        props.lastUser && <p className="line-clamp-2 text-[13px] text-ink-3">“{props.lastUser}”</p>
+                        props.lastUser && <p className="line-clamp-2 text-[15px] text-ink-2">“{props.lastUser}”</p>
                     )}
-                    <ScrollArea orientation="vertical" viewportClassName="max-h-[22dvh]">
-                    <AnimatePresence mode="wait">
-                        {props.lastAssistant && (
-                            <motion.p
-                                key={props.lastAssistant}
-                                initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
-                                animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-                                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                                className="mt-1.5 px-1 text-[16px] font-medium leading-snug text-ink"
-                            >
-                                {stripMarkdown(props.lastAssistant)}
-                            </motion.p>
-                        )}
-                    </AnimatePresence>
-                    </ScrollArea>
                 </div>
             </div>
 
-            <div ref={below} className="w-full max-w-md space-y-3 pb-5">
+            <div className="w-full max-w-md space-y-3 pb-5">
                 <OfflineVoiceNote {...props} />
                 {props.last && <UndoBar key={props.last.at} label={props.last.label} at={props.last.at} onUndo={props.onUndo} />}
-                {props.book && props.ledgerCards.length > 0 ? (
-                    <VoiceCards cards={props.ledgerCards} book={props.book} onEdit={props.onEditCard} onConfirm={props.onConfirmCards} onCancel={props.onCancelCards} />
-                ) : (
-                    latest && <ProposalCard p={latest} busy={props.confirming === latest.id} onConfirm={() => props.onConfirm(latest)} onCancel={() => props.onCancel(latest)} />
-                )}
-                {props.showUnpaid && props.book && props.book.unpaid.length > 0 && <UnpaidList names={props.book.unpaid} onClose={props.onCloseUnpaid} />}
-                {props.hasCustomers && !props.ledgerCards.length && (
+                {props.hasCustomers && !sheet && (
                     <div className="flex justify-center">
                         <ByHandButton onClick={props.onByHand} />
                     </div>
@@ -744,6 +730,44 @@ function VoiceView(props: {
             </div>
             </div>
         </ScrollArea>
+
+        {/* Cards to decide on rise from the bottom over the orb; he can still answer by voice. */}
+        <AnimatePresence>
+            {sheet && (
+                <motion.div
+                    key="talk-sheet"
+                    initial={{ y: "100%" }}
+                    animate={{ y: 0 }}
+                    exit={{ y: "100%" }}
+                    transition={{ type: "tween", duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute inset-x-0 bottom-0 z-20 mx-auto flex max-h-[80dvh] min-h-[55dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-[linear-gradient(180deg,var(--color-sky-soft)_0%,var(--color-paper)_45%)] shadow-[0_-18px_44px_-26px_rgb(29_100_163/0.45)] ring-1 ring-sky-wash"
+                >
+                    <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-sky-wash" />
+                    <div className="flex items-start gap-3 px-5 pb-2 pt-3">
+                        <p className="line-clamp-2 min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">{props.lastUser ? `“${props.lastUser}”` : ""}</p>
+                        <button
+                            type="button"
+                            onClick={props.onOrb}
+                            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-card px-3 text-[13px] font-semibold text-sky-ink ring-1 ring-sky-wash"
+                        >
+                            {props.orbState === "listening" ? <span className="h-2 w-2 animate-pulse rounded-full bg-miss" /> : <Mic className="h-3.5 w-3.5" />}
+                            {props.orbState === "idle" ? t("vcSpeak") : label}
+                        </button>
+                    </div>
+                    <ScrollArea orientation="vertical" className="min-h-0 flex-1">
+                        <div className="space-y-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1">
+                            {cards ? (
+                                <VoiceCards cards={props.ledgerCards} book={props.book!} onEdit={props.onEditCard} onConfirm={props.onConfirmCards} onCancel={props.onCancelCards} />
+                            ) : (
+                                proposal && <ProposalCard p={proposal} busy={props.confirming === proposal.id} onConfirm={() => props.onConfirm(proposal)} onCancel={() => props.onCancel(proposal)} />
+                            )}
+                            {unpaid && <UnpaidList names={props.book!.unpaid} onClose={props.onCloseUnpaid} />}
+                        </div>
+                    </ScrollArea>
+                </motion.div>
+            )}
+        </AnimatePresence>
+        </>
     )
 }
 
@@ -1004,7 +1028,7 @@ function ChatWelcome({ onPick }: { onPick: (text: string) => void }) {
  * Reads one chat turn. The route streams NDJSON frames (`text` deltas, then `done` or `error`);
  * early failures (no model, signed out) still come back as one JSON object.
  */
-async function readTurn(http: Response, onDelta: (delta: string) => void): Promise<MunshiTurnResult> {
+async function readTurn(http: Response, onDelta: (delta: string) => void, onAudio?: (audio: string) => void): Promise<MunshiTurnResult> {
     const failed: MunshiTurnResult = { reply: "", proposals: [], resolved: [], error: "failed" }
     if (!http.body || !(http.headers.get("content-type") ?? "").includes("ndjson")) {
         return ((await http.json().catch(() => null)) as MunshiTurnResult | null) ?? failed
@@ -1025,12 +1049,44 @@ async function readTurn(http: Response, onDelta: (delta: string) => void): Promi
             if (!line) continue
             const f = JSON.parse(line) as MunshiStreamFrame
             if (f.type === "text") onDelta(f.delta)
+            else if (f.type === "audio") onAudio?.(f.audio)
             else if (f.type === "done") out = { ...f.result }
             else out = failed
         }
         if (done) break
     }
     return out
+}
+
+/** Audio clips that arrive one by one, played in order as an async iterable. */
+function audioQueue() {
+    const items: string[] = []
+    let done = false
+    let count = 0
+    let wake: (() => void) | null = null
+    const poke = () => {
+        wake?.()
+        wake = null
+    }
+    return {
+        push: (a: string) => {
+            items.push(a)
+            count++
+            poke()
+        },
+        end: () => {
+            done = true
+            poke()
+        },
+        got: () => count > 0,
+        async *[Symbol.asyncIterator]() {
+            for (;;) {
+                if (items.length) yield items.shift()!
+                else if (done) return
+                else await new Promise<void>((r) => (wake = r))
+            }
+        },
+    }
 }
 
 /** A reply as he should read it: **bold** shown bold, any other markdown removed (lib/munshi/plain-text.ts). */
