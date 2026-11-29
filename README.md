@@ -1,32 +1,38 @@
 # Sajilo (सजिलो)
 
-An offline-first PWA for a bank **daily-savings collector** in Nepal, and for the small loans he gives from collected cash before the monthly bank deposit.
+A ledger you talk to, for the daily-savings collector who walks shop to shop every evening (in India: pigmy agents, bank mitras, every kirana with an udhaar book). He says the name and the amount in Hindi, Nepali, Maithili or English, hears it back, says "haan", and it is saved, even with no network.
 
-- **Phase 1 - Daily collection.** Customers in route order, one tap per shop, "forgot this one?" flags, missed days that become dues, catch-up payments that settle the oldest days first, a finish-day cash match, and monthly Bikram Sambat reports (print/PDF, share, CSV).
-- **Phase 2 - Lending.** Loans at "Rs X per 100 per month" on real BS month lengths, optional monthly compounding, interest-first repayments, a "how much to take?" calculator, overdue alerts and cash in hand.
-- **Photo import.** Snap a notebook page: Sarvam Doc AI reads it (Nepali, handwritten), GPT turns it into rows, he checks and saves.
-
-English by default, Nepali at a tap.
-
-## Run it with one command (Docker)
+## Quick start (one command, no keys)
 
 ```bash
 git clone https://github.com/jha-niraj/sajilo.git && cd sajilo
 docker compose up --build        # first build takes a few minutes
 ```
 
-Open http://localhost:3100. No secret keys are needed: Docker runs Postgres, a local Neon HTTP proxy (the app uses Neon's HTTP driver) and the app, creates the tables and loads a demo book.
+Then open **http://localhost:3100/login** and sign in with phone **`9503517330`**, PIN **`3110`** (a demo book: 12 customers, a month of history, two udharo people).
 
-- **Sign in:** http://localhost:3100/login, phone `9503517330`, PIN `3110` (12 customers, a month of history, two udharo people).
-- **Works without keys:** landing page, sign-in, Today's tick list, finish day, month register and print, customers, loans and the interest calculator, recharge stock.
-- **Needs a key:** Munshi voice (Sarvam) shows "key not set" and the AI chat shows "AI key missing". To try them, put your own keys in a `.env` file next to `docker-compose.yml` (Docker reads it by itself):
+- Docker runs Postgres, a local Neon HTTP proxy (the app uses Neon's HTTP driver) and the app, creates the tables and loads the demo book. No secret keys are needed.
+- **Works without keys:** landing page, sign-in, Today's tick list, finish day, month register and print, customers, loans and the interest calculator, recharge.
+- **Voice and the AI bookkeeper need keys:** without them Munshi says "key not set". To try them, put your keys in a `.env` file next to `docker-compose.yml`:
   ```bash
-  cp .env.example .env      # then fill SARVAM_API_KEY and/or ANTHROPIC_API_KEY
+  cp .env.example .env      # fill SARVAM_API_KEY and/or ANTHROPIC_API_KEY
   docker compose up --build
   ```
-  (`ls -a` shows the file; Finder hides names that start with a dot.)
-  Voice needs Chrome and microphone access (localhost counts as secure).
+  (`ls -a` shows the file; Finder hides names that start with a dot.) Voice needs Chrome and microphone access (localhost counts as secure).
 - **Reset the demo:** `docker compose down -v && docker compose up`.
+
+**Live:** https://sajilo.gurukulhq.com (same demo sign-in, voice on).
+
+## What it does
+
+- **Munshi, the voice bookkeeper.** Tap once and talk: "Ram Bahadur paanch sau, Sita do sau" makes two cards, look-alike names are asked, repeats and odd amounts are flagged, "haan" saves, "galti" undoes, "agla" opens the next shop. Questions ("who owes the most?", "kitne log bache hain?") are answered out loud. Common sentences are understood on the phone itself (also offline); everything else goes to Claude with 36 tools, and every change shows a Confirm card first.
+- **Daily collection.** Customers in route order, one tap per shop, missed days that become dues, catch-up payments that settle the oldest days first, a finish-day cash match, and monthly Bikram Sambat registers (print/PDF, share, CSV).
+- **Lending.** Loans at "Rs X per 100 per month" on real BS month lengths, optional compounding, interest-first repayments, a "how much to take?" calculator and cash in hand.
+- **Recharge.** NTC/Ncell e-load and cards as a separate book: stock, profit, udharo.
+- **Photo import.** Snap a notebook page: Sarvam reads it (Nepali, handwritten), he checks and saves.
+- **Offline first.** Every tap and voice entry is queued on the phone and synced when the signal returns.
+
+Speech: Sarvam Saaras v4 (speech to text) and Bulbul v3 (voice). AI: Claude Sonnet 5.5 for chat, Haiku 5.5 for spoken turns. App: Next.js on Cloudflare Workers, Neon Postgres.
 
 ## Monorepo
 
@@ -52,7 +58,7 @@ plan/
 
 Next.js 16.3 (App Router, React 19) · Drizzle ORM on Neon (HTTP driver) · Better Auth · Tailwind CSS v4 + shadcn/ui · Dexie (IndexedDB) for offline · Cloudflare Workers via OpenNext · Turborepo + pnpm · TypeScript 5.9 · Vitest
 
-## Quick start
+## Develop locally (without Docker)
 
 ```bash
 pnpm install
