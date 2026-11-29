@@ -200,3 +200,45 @@ describe("language", () => {
         ["kitna paisa hai", "hi"],
     ] as const)("%s -> %s", (text, lang) => expect(detectLang(text, "hi")).toBe(lang))
 })
+
+describe("questions are not entries", () => {
+    it.each([
+        "Can you tell me who is the 1st customer that we need to collect from today?",
+        "what is two plus 3",
+        "how much did Ram Bahadur pay this month?",
+        "Ram Bahadur ne kitna diya pichhle hapta",
+        "aaj kati jana le tiryo",
+        "kya Ram Bahadur ka 500 aaya?",
+    ])("%s", (text) => {
+        expect(parse(text).type).not.toBe("entries")
+    })
+
+    it("1st, 2nd are places, not amounts", () => {
+        expect(findNumbers(tokenize("the 1st customer"))).toEqual([])
+        expect(findNumbers(tokenize("2nd wala 500")).map((s) => s.value)).toEqual([500])
+    })
+
+    it("next, left and one customer", () => {
+        expect(parse("who is next")).toMatchObject({ type: "ask", question: "next", match: null })
+        expect(parse("pahila kaslai jaanu parcha")).toMatchObject({ type: "ask", question: "next" })
+        const after = parse("Sita Devi ke baad kaun")
+        expect(after.type === "ask" && after.match?.status === "hit" && after.match.row.id).toBe("c4")
+        expect(parse("kitne customer bache hai")).toMatchObject({ type: "ask", question: "left" })
+        expect(parse("how many are left?")).toMatchObject({ type: "ask", question: "left" })
+        const about = parse("did Ram Bahadur pay today?")
+        expect(about.type === "ask" && about.question === "about" && about.match?.status === "hit" && about.match.row.id).toBe("c1")
+    })
+
+    it("yes is only yes", () => {
+        expect(parse("theek hai").type).toBe("yes")
+        expect(parse("haan save kar do").type).toBe("yes")
+        expect(parse("ho, gara").type).toBe("yes")
+        expect(parse("kitne customer bache hai").type).not.toBe("yes")
+        expect(parse("Mohan bhai aaya hai").type).not.toBe("yes")
+    })
+
+    it("a long sentence that fits nobody is not a name", () => {
+        expect(parse("mera aaj ka mood bahut accha hai 500").type).toBe("unknown")
+    })
+})
+

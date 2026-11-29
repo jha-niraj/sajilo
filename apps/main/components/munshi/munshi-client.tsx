@@ -667,17 +667,25 @@ function VoiceView(props: {
                 ? t("speaking")
                 : t("tapToTalk")
     const latest = props.pending.at(-1)
+    // The orb stays in the middle of the screen; cards open below it and only scroll as far as needed to show them.
+    const below = useRef<HTMLDivElement>(null)
+    const opened = `${props.ledgerCards.length}:${latest?.id ?? ""}:${props.showUnpaid ? 1 : 0}`
+    useEffect(() => {
+        if (opened === "0::0") return
+        const id = window.setTimeout(() => below.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80)
+        return () => window.clearTimeout(id)
+    }, [opened])
 
     return (
         <ScrollArea orientation="vertical" className="min-h-0 flex-1">
-            <div className="flex min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col items-center px-5">
-            <div className="flex min-h-0 flex-1 flex-col items-center justify-center py-4">
+            <div className="flex min-h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] flex-col items-center px-5 [--orb:min(62vw,34dvh,270px)]">
+            <div className="flex flex-col items-center pb-4 pt-[max(1rem,calc((100dvh-10rem-env(safe-area-inset-bottom)-var(--orb))/2-1.75rem))]">
                 <Orb
                     state={props.orbState}
                     levelRef={props.level}
                     onClick={props.onOrb}
                     label={label}
-                    className="size-[min(62vw,34dvh,270px)]"
+                    className="size-(--orb)"
                 />
                 <AnimatePresence mode="wait">
                     <motion.p
@@ -718,7 +726,7 @@ function VoiceView(props: {
                 </div>
             </div>
 
-            <div className="w-full max-w-md space-y-3 pb-5">
+            <div ref={below} className="w-full max-w-md space-y-3 pb-5">
                 <OfflineVoiceNote {...props} />
                 {props.last && <UndoBar key={props.last.at} label={props.last.label} at={props.last.at} onUndo={props.onUndo} />}
                 {props.book && props.ledgerCards.length > 0 ? (

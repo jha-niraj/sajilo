@@ -55,12 +55,15 @@ const SHIFT: Record<string, number> = { sawa: 0.25, sava: 0.25, सवा: 0.25,
 const WEAK = new Set(["chha", "छ", "do", "say", "saw", "sat", "ath", "tin", "sai", "sae", "ek"])
 
 const DEV_DIGITS = "०१२३४५६७८९"
+const ORDINAL: Record<string, string> = { "1": "first", "2": "second", "3": "third", "4": "fourth", "5": "fifth" }
 
 /** Lowercase, NFC, Devanagari digits to Latin, commas inside numbers removed, digits split from letters. */
 export function normaliseText(s: string): string {
     let t = s.normalize("NFC").toLowerCase().replace(/['’‘]/g, "")
     t = t.replace(/[०-९]/g, (d) => String(DEV_DIGITS.indexOf(d)))
     t = t.replace(/(\d),(?=\d)/g, "$1")
+    // "1st customer" is a place in the list, not Rs 1
+    t = t.replace(/(?<![\d.])(\d+) ?(st|nd|rd|th)\b/g, (_, d: string) => ORDINAL[d] ?? "nth")
     t = t.replace(/(\d)([^\d\s.])/g, "$1 $2").replace(/([^\d\s.])(\d)/g, "$1 $2")
     t = t.replace(/[।|!?;:"“”'‘’(){}[\]/\\,]+/g, " , ")
     t = t.replace(/\.(?!\d)/g, " ")

@@ -123,6 +123,27 @@ export function nameScore(heardWords: string[], name: string): number {
     return best
 }
 
+/**
+ * A name somewhere inside a longer sentence ("did Ram Bahadur pay today"): every run of one to four
+ * words is tried and the single clear best hit wins.
+ */
+export function findName<T extends NameRow>(words: string[], rows: T[]): NameMatch<T> {
+    let best: { row: T; score: number } | null = null
+    let runnerUp = 0
+    for (let len = Math.min(4, words.length); len >= 1; len--) {
+        for (let i = 0; i + len <= words.length; i++) {
+            const m = matchName(words.slice(i, i + len), rows)
+            if (m.status !== "hit") continue
+            if (!best || m.score > best.score) {
+                if (best && best.row.id !== m.row.id) runnerUp = Math.max(runnerUp, best.score)
+                best = { row: m.row, score: m.score }
+            } else if (m.row.id !== best.row.id) runnerUp = Math.max(runnerUp, m.score)
+        }
+    }
+    if (!best || best.score - runnerUp < MARGIN) return { status: "none" }
+    return { status: "hit", row: best.row, score: best.score }
+}
+
 /** The customer he meant, two or three he might have meant, or nobody. */
 export function matchName<T extends NameRow>(heardWords: string[], rows: T[]): NameMatch<T> {
     if (!heardWords.length || !rows.length) return { status: "none" }

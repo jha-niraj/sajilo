@@ -16,6 +16,7 @@ const book = (over: Partial<VoiceBook> = {}): VoiceBook => ({
     people,
     marks: {},
     unpaid: ["Sita Kumari", "Mohan Lal"],
+    route: ["c1", "c2", "c3", "c4", "c5"],
     collectionToday: 3900,
     rechargeCashToday: 450,
     stock: { "ntc:eload": 9000, "ntc:card": 0, "ncell:eload": 4700, "ncell:card": 0 },
@@ -134,5 +135,33 @@ describe("voice loop", () => {
         const out = editCard(s, s.cards[0]!.id, { who: people[4]! }, book())
         expect(out.state.cards[0]!.who?.id).toBe("c5")
         expect(out.say).toContain("Sita Kumari, 200")
+    })
+
+    it("questions are answered, never turned into cards", () => {
+        const b = book({
+            marks: { c1: { status: "paid", amount: 500 } },
+            people: people.map((p) => (p.id === "c2" ? { ...p, due: 400, dueDays: 2 } : p)),
+        })
+        const [first] = run(["Can you tell me who is the 1st customer that we need to collect from today?"], b, initialState("en"))
+        expect(first!.state.cards).toHaveLength(0)
+        expect(first!.say).toBe("Next is Ram Babu, 200, plus 400 from missed days.")
+        expect(run(["Sita Devi ke baad kaun?"], b)[0]!.say).toContain("Sita Kumari")
+        const [left] = run(["kitne customer bache hai"], b)
+        expect(left!.say).toContain("4 बाकी")
+        expect(left!.show).toBe("unpaid")
+        expect(run(["did Ram Bahadur pay today?"], b, initialState("en"))[0]!.say).toBe("Ram Bahadur gives 500 a day. Today: paid 500.")
+        expect(run(["Ram Babu ne diya kya?"], b)[0]!.say).toContain("पिछले 2 दिन का 400 बाकी")
+    })
+
+    it("a question while a card is open does not save it", () => {
+        const [a, q] = run(["Ram Bahadur paanch sau", "kitne customer bache hai"])
+        expect(a!.state.cards).toHaveLength(1)
+        expect(q!.effects).toEqual([])
+        expect(q!.state.cards).toHaveLength(1)
+    })
+
+    it("everyone done", () => {
+        const all = Object.fromEntries(["c1", "c2", "c3", "c4", "c5"].map((id) => [id, { status: "paid", amount: 1 }]))
+        expect(run(["who is next?"], book({ marks: all }), initialState("en"))[0]!.say).toBe("Everyone is done for today.")
     })
 })

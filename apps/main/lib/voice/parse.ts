@@ -4,7 +4,7 @@
  * Rules: plan/phase-5-voice-first.md.
  */
 import { findNumbers, tokenize, type NumberSpan } from "./numbers"
-import { matchName, type NameMatch } from "./names"
+import { findName, matchName, type NameMatch } from "./names"
 
 export type VoiceLang = "hi" | "ne" | "mai" | "en"
 
@@ -18,6 +18,9 @@ export interface Who {
     daily?: number
     /** recharge udharo they still owe (customers too, through their linked person) */
     owes?: number
+    /** customers: collection still owed from days before today, and how many days */
+    due?: number
+    dueDays?: number
 }
 
 export type EntryKind = "deposit" | "credit" | "payback" | "shop_closed" | "no_money"
@@ -39,7 +42,8 @@ export type Parsed =
     | { type: "no"; amount: number | null }
     | { type: "undo" }
     | { type: "amount"; amount: number }
-    | { type: "ask"; question: "missed" | "cash" | "owed"; match: NameMatch<Who> | null }
+    /** next: the next shop to visit (after `match` when he named someone); left: how many and how much is still to come; about: one customer today */
+    | { type: "ask"; question: "missed" | "cash" | "owed" | "next" | "left" | "about"; match: NameMatch<Who> | null }
     | { type: "close_day" }
     | { type: "unknown" }
 
@@ -65,6 +69,24 @@ const NTC = set("ntc", "namaste", "नमस्ते", "एनटीसी")
 const NCELL = set("ncell", "encell", "एनसेल", "cell")
 const CARD = set("card", "kard", "कार्ड")
 const ELOAD = set("load", "eload", "लोड")
+/** A sentence with one of these is a question, never an entry ("can you tell me who is first?"). */
+const QUESTION = set(
+    "who", "whom", "whose", "what", "which", "when", "where", "why", "how", "can", "could", "would", "tell", "show", "does", "did", "should",
+    "kaun", "kon", "kun", "kaun-sa", "konsa", "kisne", "kisko", "kiska", "kise", "kya", "kyaa", "kab", "kahan", "kaha", "kyun", "kyon", "kaise", "kitna", "kitni", "kitne", "batao", "bataiye", "bataye", "batana",
+    "kasle", "kaslai", "kasko", "kati", "kahile", "kina", "kasari", "batau", "bhana", "bhanu", "bhannus",
+    "kekar", "kahiya", "kiyaik", "katek", "kakara",
+    "कौन", "किसने", "किसको", "किसका", "क्या", "कब", "कहाँ", "क्यों", "कैसे", "कितना", "कितनी", "कितने", "बताओ", "बताइए", "बताना",
+    "कसले", "कसलाई", "कसको", "कुन", "कति", "कहिले", "किन", "कसरी", "बताऊ", "बताउ", "भन", "भन्नु",
+    "केकर", "कहिया", "कतेक", "किएक",
+)
+/** next / first in the route: "who is next", "pahila kaslai", "agla kaun" */
+const NEXT = set("next", "first", "pahilo", "pahila", "pehla", "pehle", "pahile", "agla", "agle", "agli", "arko", "aglo", "palo", "पहिलो", "पहिला", "पहला", "पहले", "अगला", "अगले", "अर्को", "पालो", "अगिला")
+const AFTER = set("after", "baad", "bad", "pachhi", "paxi", "pachi", "pachhadi", "बाद", "पछि", "पाछाँ", "बादमे")
+const PERSON = set("customer", "customers", "grahak", "graahak", "shop", "pasal", "dukan", "log", "jana", "janna", "gote", "ग्राहक", "जना", "लोग", "गोटे", "पसल", "दुकान")
+/** how many / how much is still to come today */
+const LEFT = set("left", "remaining", "remain", "bache", "bacha", "bachi", "bachey", "baki", "baaki", "baanki", "banki", "rahe", "rahi", "reh", "रहे", "बचे", "बचा", "बाकी", "बाँकी", "बांकी")
+/** time words that mean "not today": these go to Munshi's agent */
+const PERIOD = set("month", "mahina", "mahino", "week", "hapta", "saptah", "year", "barsa", "sal", "saal", "last", "pichhla", "pichhle", "gayeko", "gaeko", "महिना", "महीना", "हप्ता", "सप्ताह", "साल", "बर्ष", "पिछला", "पिछले", "गएको")
 const YESTERDAY = set("kal", "hijo", "kaali", "kaalhi", "kailh", "kaili", "yesterday", "कल", "हिजो", "काल्हि", "कालि")
 
 /** Words that are never part of a name: helpers, verbs, money words. */
@@ -190,8 +212,16 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
     }
     if (has(words, CLOSE) && has(words, DAY) && !has(words, SHOP) && !spans.length) return { type: "close_day" }
 
+    const question = has(words, QUESTION) || /[?？]/.test(text)
+    const asked = askOf(words, people, question, spans.length > 0)
+    if (asked) return asked
+    // Any other question goes to Munshi's agent; it never becomes a card.
+    if (question) return { type: "unknown" }
+
     const yes = has(words, YES)
     const no = has(words, NO)
+    // "theek hai", "haan save kar do": only yes-words. "kitne customer bache hai" also ends in "hai".
+    const onlyYes = yes && words.filter((w) => !YES.has(w) && !FILLER.has(w) && !YES_TAIL.has(w)).length <= 1
 
     if (!spans.length) {
         // "Mohan ko pasal band", "Sita ko paisa chhaina": a name with no amount
@@ -209,7 +239,7 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
             }
         }
         if (no && !yes) return { type: "no", amount: null }
-        if (yes && words.length <= 5) return { type: "yes" }
+        if (onlyYes) return { type: "yes" }
         if (no) return { type: "no", amount: null }
         return { type: "unknown" }
     }
@@ -221,10 +251,16 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
 
     const segs = segments(tokens, spans)
     const entries: ParsedEntry[] = []
+    let notAName = false
     for (const s of segs) {
         const name = nameWords(s.words)
         if (!name.length) continue
         const match = matchName(name, people)
+        // Four or more words that fit nobody are a sentence, not a name ("what is two plus three")
+        if (match.status === "none" && name.length > 3) {
+            notAName = true
+            continue
+        }
         const kind = kindFor(s.context, match, s.amount)
         entries.push({
             match,
@@ -236,8 +272,28 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
         })
     }
     if (entries.length) return { type: "entries", entries, date: dateOf(words, today) }
+    if (notAName) return { type: "unknown" }
     if (spans.length === 1) return { type: "amount", amount: spans[0]!.value }
     return { type: "unknown" }
+}
+
+const YES_TAIL = set("do", "dijiye", "dinus", "dinu", "gara", "garnus", "garidinu", "gardinu", "garde", "it", "done", "sab", "sabai", "sabhi", "all", "bhayo", "ho", "please")
+
+/** Questions the phone answers itself (also offline). Anything else returns null. */
+function askOf(words: string[], people: Who[], question: boolean, hasNumber: boolean): Parsed | null {
+    if (hasNumber) return null
+    const customers = people.filter((p) => p.kind === "customer")
+    // "who is next", "pahila kaslai jaane", "Sita ke baad kaun"
+    if ((has(words, NEXT) && (question || has(words, PERSON))) || (has(words, AFTER) && question)) {
+        const m = has(words, AFTER) ? findName(words, customers) : null
+        return { type: "ask", question: "next", match: m?.status === "hit" ? m : null }
+    }
+    if (has(words, LEFT) && (question || has(words, HOW_MUCH)) && findName(words, people).status !== "hit") return { type: "ask", question: "left", match: null }
+    if (question && !has(words, PERIOD) && !has(words, YESTERDAY)) {
+        const m = findName(words, people)
+        if (m.status === "hit") return { type: "ask", question: "about", match: m }
+    }
+    return null
 }
 
 function dateOf(words: string[], today: string): string {

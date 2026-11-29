@@ -56,8 +56,21 @@ export async function loadBook(today: string, lastSaved: string | null): Promise
 
     const customers = snap?.customers ?? []
     const owedByCustomer = new Map(people.filter((p) => p.customerId).map((p) => [p.customerId!, p.owed]))
+    const carry = new Map((snap?.carry ?? []).map((c) => [c.customerId, c]))
     const who: Who[] = [
-        ...customers.map((c) => ({ kind: "customer" as const, id: c.id, name: c.name, aliases: c.aliases ?? [], daily: c.defaultAmount, owes: owedByCustomer.get(c.id) ?? 0 })),
+        ...customers.map((c) => {
+            const open = carry.get(c.id)?.openDays ?? []
+            return {
+                kind: "customer" as const,
+                id: c.id,
+                name: c.name,
+                aliases: c.aliases ?? [],
+                daily: c.defaultAmount,
+                owes: owedByCustomer.get(c.id) ?? 0,
+                due: open.reduce((s, d) => s + d.outstanding, 0),
+                dueDays: open.length,
+            }
+        }),
         ...people
             .filter((p) => !p.customerId && (p.name || p.phone))
             .map((p) => ({ kind: "person" as const, id: p.id, name: personLabel(p, recharge?.customers ?? []), owes: p.owed })),
@@ -75,6 +88,7 @@ export async function loadBook(today: string, lastSaved: string | null): Promise
             people: who,
             marks,
             unpaid,
+            route: snap?.isWorkingDay === false ? [] : customers.map((c) => c.id),
             collectionToday: entries.reduce((s, e) => s + (e.amountReceived || 0), 0),
             rechargeCashToday,
             stock,

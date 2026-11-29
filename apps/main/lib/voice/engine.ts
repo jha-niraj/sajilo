@@ -19,6 +19,8 @@ export interface VoiceBook {
     marks: Record<string, { status: string; amount: number }>
     /** customers due today and not marked yet, route order */
     unpaid: string[]
+    /** every customer on today's list, by id, route order */
+    route: string[]
     collectionToday: number
     rechargeCashToday: number
     stock: Record<Pool, number>
@@ -276,9 +278,25 @@ export function handle(state: EngineState, text: string, book: VoiceBook): Step 
                 const total = book.collectionToday + book.rechargeCashToday
                 return done({}, R.cash(total, book.collectionToday, book.rechargeCashToday))
             }
+            if (parsed.question === "next" || parsed.question === "left") {
+                const byId = new Map(book.people.filter((p) => p.kind === "customer").map((p) => [p.id, p]))
+                const open = (id: string) => !book.marks[id] || book.marks[id]!.status === "pending"
+                const after = parsed.match?.status === "hit" ? book.route.indexOf(parsed.match.row.id) : -1
+                const waiting = book.route.filter((id, i) => open(id) && i > after).map((id) => byId.get(id)).filter((x): x is Who => Boolean(x))
+                const next = waiting[0] ?? book.route.filter(open).map((id) => byId.get(id)).find(Boolean)
+                if (!next) return done({}, R.noneLeft)
+                if (parsed.question === "next") return done({}, R.next(next.name, next.daily ?? 0, next.due ?? 0))
+                const all = book.route.filter(open).map((id) => byId.get(id)!).filter(Boolean)
+                return done({}, R.left(all.length, all.reduce((s, c) => s + (c.daily ?? 0), 0), next.name), [], { show: "unpaid" })
+            }
             const m = parsed.match
-            if (m?.status === "hit") return done({}, (m.row.owes ?? 0) > 0 ? R.owed(m.row.name, m.row.owes!) : R.owesNothing(m.row.name))
-            return { state: base, say: "", effects: [], handled: false }
+            if (m?.status !== "hit") return { state: base, say: "", effects: [], handled: false }
+            const who = m.row
+            if (who.kind === "customer" && (parsed.question === "about" || (who.due ?? 0) > 0 || !(who.owes ?? 0))) {
+                const mark = book.marks[who.id]
+                return done({}, R.about({ name: who.name, daily: who.daily ?? 0, today: mark ?? null, due: who.due ?? 0, dueDays: who.dueDays ?? 0, udharo: who.owes ?? 0 }))
+            }
+            return done({}, (who.owes ?? 0) > 0 ? R.owed(who.name, who.owes!) : R.owesNothing(who.name))
         }
         case "close_day": {
             if (book.lockedToday) return done({}, R.dayLocked)

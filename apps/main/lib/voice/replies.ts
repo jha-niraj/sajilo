@@ -7,6 +7,17 @@ import type { EntryKind, VoiceLang } from "./parse"
 const n = (x: number) => x.toLocaleString("en-IN")
 const list = (names: string[]) => names.join(", ")
 
+/** One customer, for "did Ram pay today?" / "Ram ka kitna?" */
+export interface About {
+    name: string
+    daily: number
+    /** today's mark, null = not marked yet */
+    today: { status: string; amount: number } | null
+    due: number
+    dueDays: number
+    udharo: number
+}
+
 type Lines = {
     kind: Record<EntryKind, string>
     confirmOne: (name: string, amount: number | null, kind: string, when: string | null) => string
@@ -30,6 +41,10 @@ type Lines = {
     cash: (total: number, collection: number, recharge: number) => string
     owed: (name: string, amount: number) => string
     owesNothing: (name: string) => string
+    next: (name: string, daily: number, due: number) => string
+    noneLeft: string
+    left: (count: number, amount: number, next: string) => string
+    about: (a: About) => string
     closeAsk: (expected: number) => string
     closeDiff: (counted: number, diff: number) => string
     closed: string
@@ -62,6 +77,13 @@ const hi: Lines = {
     cash: (t, c, r) => `आज ${n(t)} रुपये होने चाहिए: जमा ${n(c)}${r ? `, रिचार्ज ${n(r)}` : ""}।`,
     owed: (name, a) => `${name} का ${n(a)} उधार बाकी है।`,
     owesNothing: (name) => `${name} का कुछ बाकी नहीं है।`,
+    next: (name, d, due) => `अगला ${name}, ${n(d)}${due ? `, और पिछला ${n(due)} बाकी` : ""}।`,
+    noneLeft: "आज सबका हो गया।",
+    left: (c, a, next) => `${c} बाकी हैं, अभी ${n(a)} लेना है। अगला ${next}।`,
+    about: (a) =>
+        `${a.name} रोज़ ${n(a.daily)} देते हैं। आज: ${
+            !a.today || a.today.status === "pending" ? "अभी नहीं दिया" : a.today.status === "paid" ? `${n(a.today.amount)} दिया` : a.today.status === "shop_closed" ? "दुकान बंद" : a.today.status === "no_money" ? "पैसा नहीं" : "छुट्टी"
+        }।${a.due ? ` पिछले ${a.dueDays} दिन का ${n(a.due)} बाकी।` : ""}${a.udharo ? ` रिचार्ज उधार ${n(a.udharo)}।` : ""}`,
     closeAsk: (e) => `आज ${n(e)} होने चाहिए। कितना गिना?`,
     closeDiff: (c, d) => `${n(c)} गिना। ${d === 0 ? "बराबर है" : d > 0 ? `${n(d)} कम है` : `${n(-d)} ज़्यादा है`}। दिन बंद करूँ?`,
     closed: "आज का दिन बंद हो गया।",
@@ -94,6 +116,13 @@ const ne: Lines = {
     cash: (t, c, r) => `आज ${n(t)} रुपैयाँ हुनुपर्छ: जम्मा ${n(c)}${r ? `, रिचार्ज ${n(r)}` : ""}।`,
     owed: (name, a) => `${name} को ${n(a)} उधारो बाँकी छ।`,
     owesNothing: (name) => `${name} को केही बाँकी छैन।`,
+    next: (name, d, due) => `अर्को ${name}, ${n(d)}${due ? `, अनि पहिलेको ${n(due)} बाँकी` : ""}।`,
+    noneLeft: "आज सबैको सकियो।",
+    left: (c, a, next) => `${c} जना बाँकी, अझै ${n(a)} उठाउन बाँकी। अर्को ${next}।`,
+    about: (a) =>
+        `${a.name} ले दिनको ${n(a.daily)} दिन्छन्। आज: ${
+            !a.today || a.today.status === "pending" ? "अझै दिएको छैन" : a.today.status === "paid" ? `${n(a.today.amount)} दियो` : a.today.status === "shop_closed" ? "पसल बन्द" : a.today.status === "no_money" ? "पैसा छैन" : "बिदा"
+        }।${a.due ? ` पहिलेका ${a.dueDays} दिनको ${n(a.due)} बाँकी।` : ""}${a.udharo ? ` रिचार्ज उधारो ${n(a.udharo)}।` : ""}`,
     closeAsk: (e) => `आज ${n(e)} हुनुपर्छ। कति गन्नुभयो?`,
     closeDiff: (c, d) => `${n(c)} गन्नुभयो। ${d === 0 ? "बराबर छ" : d > 0 ? `${n(d)} कम छ` : `${n(-d)} बढी छ`}। दिन बन्द गरूँ?`,
     closed: "आजको दिन बन्द भयो।",
@@ -126,6 +155,13 @@ const mai: Lines = {
     cash: (t, c, r) => `आइ ${n(t)} टाका होबाक चाही: जमा ${n(c)}${r ? `, रिचार्ज ${n(r)}` : ""}।`,
     owed: (name, a) => `${name} के ${n(a)} उधार बाँकी छै।`,
     owesNothing: (name) => `${name} के किछु बाँकी नै छै।`,
+    next: (name, d, due) => `अगिला ${name}, ${n(d)}${due ? `, आ पहिलुका ${n(due)} बाँकी` : ""}।`,
+    noneLeft: "आइ सभक भ गेल।",
+    left: (c, a, next) => `${c} गोटे बाँकी, एखन ${n(a)} लेबाक अछि। अगिला ${next}।`,
+    about: (a) =>
+        `${a.name} रोज ${n(a.daily)} दैत छथि। आइ: ${
+            !a.today || a.today.status === "pending" ? "एखन नै देलक" : a.today.status === "paid" ? `${n(a.today.amount)} देलक` : a.today.status === "shop_closed" ? "दोकान बंद" : a.today.status === "no_money" ? "पैसा नै" : "छुट्टी"
+        }।${a.due ? ` पहिलुका ${a.dueDays} दिनक ${n(a.due)} बाँकी।` : ""}${a.udharo ? ` रिचार्ज उधार ${n(a.udharo)}।` : ""}`,
     closeAsk: (e) => `आइ ${n(e)} होबाक चाही। कतेक गनलहुँ?`,
     closeDiff: (c, d) => `${n(c)} गनलहुँ। ${d === 0 ? "बराबर छै" : d > 0 ? `${n(d)} कम छै` : `${n(-d)} बेसी छै`}। दिन बन्द करू?`,
     closed: "आइक दिन बन्द भ गेल।",
@@ -158,6 +194,13 @@ const en: Lines = {
     cash: (t, c, r) => `You should have ${n(t)} today: ${n(c)} collection${r ? `, ${n(r)} recharge` : ""}.`,
     owed: (name, a) => `${name} owes ${n(a)} udharo.`,
     owesNothing: (name) => `${name} owes nothing.`,
+    next: (name, d, due) => `Next is ${name}, ${n(d)}${due ? `, plus ${n(due)} from missed days` : ""}.`,
+    noneLeft: "Everyone is done for today.",
+    left: (c, a, next) => `${c} left, ${n(a)} still to collect. Next is ${next}.`,
+    about: (a) =>
+        `${a.name} gives ${n(a.daily)} a day. Today: ${
+            !a.today || a.today.status === "pending" ? "not yet" : a.today.status === "paid" ? `paid ${n(a.today.amount)}` : a.today.status === "shop_closed" ? "shop closed" : a.today.status === "no_money" ? "no money" : "holiday"
+        }.${a.due ? ` Owes ${n(a.due)} from ${a.dueDays} missed day${a.dueDays === 1 ? "" : "s"}.` : ""}${a.udharo ? ` Recharge udharo ${n(a.udharo)}.` : ""}`,
     closeAsk: (e) => `You should have ${n(e)} today. How much did you count?`,
     closeDiff: (c, d) => `You counted ${n(c)}. ${d === 0 ? "That matches" : d > 0 ? `${n(d)} short` : `${n(-d)} extra`}. Close the day?`,
     closed: "Today is closed.",
