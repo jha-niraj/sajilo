@@ -242,3 +242,12 @@ describe("questions are not entries", () => {
     })
 })
 
+describe("phone numbers are not amounts", () => {
+    it("never makes a card from a phone number", () => {
+        expect(findNumbers(tokenize("9812345678"))).toEqual([])
+        expect(parse("Ram Babu ka phone 9812345678 hai").type).toBe("unknown")
+        expect(parse("Sita Devi ko number 98 1234 5678").type).toBe("unknown")
+        expect(entries(parse("Ram Bahadur 500")).length).toBe(1)
+    })
+})
+

@@ -77,7 +77,8 @@ export function tokenize(s: string): string[] {
 type Kind = "digits" | "unit" | "hundred" | "big" | "fraction" | "shift"
 
 function kindOf(tok: string): Kind | null {
-    if (/^\d+(\.\d+)?$/.test(tok)) return "digits"
+    // Seven or more digits is a phone or account number, never an amount he collects
+    if (/^\d{1,6}(\.\d+)?$/.test(tok)) return "digits"
     if (tok in UNITS) return "unit"
     if (HUNDRED.has(tok)) return "hundred"
     if (tok in BIG) return "big"

@@ -79,6 +79,7 @@ const QUESTION = set(
     "कसले", "कसलाई", "कसको", "कुन", "कति", "कहिले", "किन", "कसरी", "बताऊ", "बताउ", "भन", "भन्नु",
     "केकर", "कहिया", "कतेक", "किएक",
 )
+const PHONE = set("phone", "fone", "mobile", "mobail", "number", "nambar", "namber", "nomber", "contact", "account", "khata", "फोन", "मोबाइल", "नम्बर", "नंबर", "खाता")
 /** next / first in the route: "who is next", "pahila kaslai", "agla kaun" */
 const NEXT = set("next", "first", "pahilo", "pahila", "pehla", "pehle", "pahile", "agla", "agle", "agli", "arko", "aglo", "palo", "पहिलो", "पहिला", "पहला", "पहले", "अगला", "अगले", "अर्को", "पालो", "अगिला")
 const AFTER = set("after", "baad", "bad", "pachhi", "paxi", "pachi", "pachhadi", "बाद", "पछि", "पाछाँ", "बादमे")
@@ -211,6 +212,9 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
         if (!rest.length || matchName(rest, people).status === "none") return { type: "ask", question: "missed", match: null }
     }
     if (has(words, CLOSE) && has(words, DAY) && !has(words, SHOP) && !spans.length) return { type: "close_day" }
+
+    // "Ram Babu ka phone 98...": details about a customer are Munshi's job, never an entry
+    if (has(words, PHONE)) return { type: "unknown" }
 
     const question = has(words, QUESTION) || /[?？]/.test(text)
     const asked = askOf(words, people, question, spans.length > 0)

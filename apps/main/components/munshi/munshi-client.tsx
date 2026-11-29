@@ -35,7 +35,7 @@ import { speakLocally as speakLocallyNow } from "@/lib/voice/local"
 import { ByHandButton, ByHandSheet, UndoBar, VoiceCards } from "./voice-cards"
 import { nepalToday } from "@/lib/today"
 import type { VoiceBook, VoiceCard } from "@/lib/voice/engine"
-import type { Who } from "@/lib/voice/parse"
+import { detectLang, parseUtterance, type Who } from "@/lib/voice/parse"
 
 const SUGGESTIONS: DictKey[] = ["suggest1", "suggest2", "suggest3", "suggest4"]
 
@@ -272,6 +272,20 @@ export function MunshiClient({
                 return { audio: await munshiSpeak(t("didntHear")).catch(() => null) }
             }
             say("user", text)
+            // A card Munshi proposed is open: "haan" saves it and "nahi" drops it right here, like the
+            // Confirm and Cancel buttons. Anything else goes to Munshi, who still sees the card.
+            const open = pendingNow().at(-1)
+            if (open && !ledger.state.cards.length) {
+                const said = parseUtterance({ text, people: ledger.book?.people ?? [], today: ledger.book?.today ?? nepalToday() })
+                const R = REPLIES[detectLang(text, ledger.state.lang)]
+                if (said.type === "yes" || said.type === "no") {
+                    const line = said.type === "yes" ? ((await confirm(open)) ? R.saved(1) : t("failedLabel")) : (setProposalStatus(open.id, "cancelled"), R.cancelled)
+                    say("assistant", line)
+                    return { audio: await munshiSpeak(line).catch(() => null) }
+                }
+                setMisses(0)
+                return agentTurn(text)
+            }
             const step = await ledger.hear(text)
             if (step.handled) {
                 setMisses(step.state.cards.some((c) => !c.who && !c.options.length) ? misses + 1 : 0)
@@ -280,7 +294,11 @@ export function MunshiClient({
                 return { audio: step.say ? await munshiSpeak(step.say).catch(() => null) : null }
             }
             setMisses(0)
-            // The reply's sentences arrive as audio while Munshi is still writing; play each one as it lands.
+            return agentTurn(text)
+    }
+
+    // The reply's sentences arrive as audio while Munshi is still writing; play each one as it lands.
+    const agentTurn = (text: string): { audio: null; audioStream: AsyncIterable<string> } => {
             const q = audioQueue()
             void sendText(text, true, { addUser: false, play: false, onAudio: q.push })
                 .then(async (res) => {
@@ -374,6 +392,7 @@ export function MunshiClient({
         setProposalStatus(p.id, res.ok ? "done" : "failed")
         setConfirming(null)
         if (res.ok) toast.success(`${t("savedDone")} · ${p.title}`)
+        return res.ok
     }
 
     const reset = async () => {
@@ -740,10 +759,10 @@ function VoiceView(props: {
                     animate={{ y: 0 }}
                     exit={{ y: "100%" }}
                     transition={{ type: "tween", duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute inset-x-0 bottom-0 z-20 mx-auto flex max-h-[80dvh] min-h-[55dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-[linear-gradient(180deg,var(--color-sky-soft)_0%,var(--color-paper)_45%)] shadow-[0_-18px_44px_-26px_rgb(29_100_163/0.45)] ring-1 ring-sky-wash"
+                    className="absolute inset-x-0 bottom-0 z-20 flex max-h-[75dvh] w-full flex-col rounded-t-[24px] border-t border-sky-wash bg-[linear-gradient(180deg,var(--color-sky-soft)_0%,var(--color-paper)_140px)]"
                 >
                     <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-sky-wash" />
-                    <div className="flex items-start gap-3 px-5 pb-2 pt-3">
+                    <div className="mx-auto flex w-full max-w-lg items-start gap-3 px-5 pb-2 pt-3">
                         <p className="line-clamp-2 min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">{props.lastUser ? `“${props.lastUser}”` : ""}</p>
                         <button
                             type="button"
@@ -754,8 +773,9 @@ function VoiceView(props: {
                             {props.orbState === "idle" ? t("vcSpeak") : label}
                         </button>
                     </div>
-                    <ScrollArea orientation="vertical" className="min-h-0 flex-1">
-                        <div className="space-y-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1">
+                    {/* As tall as what it holds; past 75% of the screen it scrolls inside. */}
+                    <ScrollArea orientation="vertical" viewportClassName="max-h-[calc(75dvh-5.5rem)]">
+                        <div className="mx-auto max-w-lg space-y-3 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-1">
                             {cards ? (
                                 <VoiceCards cards={props.ledgerCards} book={props.book!} onEdit={props.onEditCard} onConfirm={props.onConfirmCards} onCancel={props.onCancelCards} />
                             ) : (
