@@ -12,6 +12,7 @@ import type { DictKey } from "@/lib/dict"
 import { MORE_LINKS } from "./more-links"
 import { useStaggeredPrefetch, type QueuedPrefetch } from "./use-staggered-prefetch"
 import { PrefetchKind } from "@/lib/prefetch-kind"
+import { SkyOrb } from "@/components/munshi/sky-orb"
 
 type Item = { href: string; label: DictKey; icon: typeof CalendarCheck2; match: string[] }
 
@@ -157,15 +158,10 @@ export function BottomNav({ activePath }: { activePath?: string } = {}) {
                         aria-current={munshiActive ? "page" : undefined}
                         className="group -mt-4 flex flex-col items-center gap-1"
                     >
-                        <span
-                            className={cn(
-                                "relative flex h-12 w-12 items-center justify-center rounded-full shadow-[0_8px_20px_-8px_rgb(200_97_31/0.65)] transition-transform group-active:scale-95",
-                                "bg-[radial-gradient(circle_at_32%_26%,#fff2e2_0%,#ffb36b_28%,#e3611c_62%,#7b61ff_120%)]",
-                            )}
-                        >
-                            <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgb(255_255_255/0.7),transparent_38%)]" />
+                        <span className="relative flex h-12 w-12 items-center justify-center transition-transform group-active:scale-95">
+                            <SkyOrb size={48} active={munshiActive} />
                         </span>
-                        <span className={cn("text-[11px] leading-none", munshiActive ? "font-semibold text-saffron" : "font-medium text-ink-2")}>{t("navMunshi")}</span>
+                        <span className={cn("text-[11px] leading-none", munshiActive ? "font-semibold text-sky-ink" : "font-medium text-ink-2")}>{t("navMunshi")}</span>
                     </Link>
                 </li>
                 {RIGHT.map((it, i) => tab(it, i + 3))}

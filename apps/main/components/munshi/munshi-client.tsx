@@ -710,7 +710,7 @@ function VoiceView(props: {
                     levelRef={props.level}
                     onClick={props.onOrb}
                     label={label}
-                    className="size-(--orb)"
+                    size="var(--orb)"
                 />
                 <AnimatePresence mode="wait">
                     <motion.p
