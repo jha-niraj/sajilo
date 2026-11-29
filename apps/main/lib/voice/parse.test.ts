@@ -251,3 +251,12 @@ describe("phone numbers are not amounts", () => {
     })
 })
 
+describe("who owes the most is not how many are left", () => {
+    it.each(["sabse zyada kiska baaki hai?", "सबैभन्दा धेरै कसको बाँकी छ?", "who owes the most?", "kasko baki chha?"])("%s goes to Munshi", (text) => {
+        expect(parse(text)).not.toMatchObject({ type: "ask", question: "left" })
+    })
+    it.each(["kitne log bache hain?", "kati jana baki chha?", "how many are left?"])("%s is how many left", (text) => {
+        expect(parse(text)).toMatchObject({ type: "ask", question: "left" })
+    })
+})
+

@@ -88,6 +88,10 @@ const AFTER = set("after", "baad", "bad", "pachhi", "paxi", "pachi", "pachhadi",
 const PERSON = set("customer", "customers", "grahak", "graahak", "shop", "pasal", "dukan", "log", "jana", "janna", "gote", "ग्राहक", "जना", "लोग", "गोटे", "पसल", "दुकान")
 /** how many / how much is still to come today */
 const LEFT = set("left", "remaining", "remain", "bache", "bacha", "bachi", "bachey", "baki", "baaki", "baanki", "banki", "rahe", "rahi", "reh", "रहे", "बचे", "बचा", "बाकी", "बाँकी", "बांकी")
+/** "left" without the baki words, which also mean "owed" ("kasko baki chha" = whose dues) */
+const LEFT_SURE = set("left", "remaining", "remain", "bache", "bacha", "bachi", "bachey", "rahe", "rahi", "reh", "रहे", "बचे", "बचा")
+/** "who owes the MOST": a ranking for Munshi's agent, never "how many are left" */
+const MOST = set("most", "sabse", "zyada", "jyada", "jyaada", "sabai", "sabaibhanda", "bhanda", "dherai", "sabhse", "besi", "सबसे", "ज़्यादा", "ज्यादा", "सबैभन्दा", "भन्दा", "धेरै", "सभसँ", "बेसी")
 /** time words that mean "not today": these go to Munshi's agent */
 const PERIOD = set("month", "mahina", "mahino", "week", "hapta", "saptah", "year", "barsa", "sal", "saal", "last", "pichhla", "pichhle", "gayeko", "gaeko", "महिना", "महीना", "हप्ता", "सप्ताह", "साल", "बर्ष", "पिछला", "पिछले", "गएको")
 const YESTERDAY = set("kal", "hijo", "kaali", "kaalhi", "kailh", "kaili", "yesterday", "कल", "हिजो", "काल्हि", "कालि")
@@ -203,8 +207,10 @@ export function parseUtterance({ text, people, today }: ParseInput): Parsed {
     // Questions come before entries: "Ramesh ka kitna baaki?" names someone but is not an entry.
     if (has(words, HOW_MUCH) && !spans.length) {
         if (has(words, OWED)) {
+            // "Ramesh ka kitna baaki": someone named. Without a name ("kati jana baki") it is how many are left.
             const name = nameWords(words.filter((w) => !HOW_MUCH.has(w) && !MONEY.has(w)))
-            return { type: "ask", question: "owed", match: name.length ? matchName(name, people) : null }
+            const m = name.length ? matchName(name, people) : null
+            if (m && m.status !== "none") return { type: "ask", question: "owed", match: m }
         }
         if (has(words, MONEY) || words.includes("cash")) return { type: "ask", question: "cash", match: null }
     }
@@ -296,7 +302,8 @@ function askOf(words: string[], people: Who[], question: boolean, hasNumber: boo
         const m = has(words, AFTER) ? findName(words, customers) : null
         return { type: "ask", question: "next", match: m?.status === "hit" ? m : null }
     }
-    if (has(words, LEFT) && (question || has(words, HOW_MUCH)) && findName(words, people).status !== "hit") return { type: "ask", question: "left", match: null }
+    const leftAsked = has(words, LEFT_SURE) ? question || has(words, HOW_MUCH) : has(words, LEFT) && has(words, HOW_MUCH)
+    if (leftAsked && !has(words, MOST) && findName(words, people).status !== "hit") return { type: "ask", question: "left", match: null }
     if (question && !has(words, PERIOD) && !has(words, YESTERDAY)) {
         const m = findName(words, people)
         if (m.status === "hit") return { type: "ask", question: "about", match: m }
