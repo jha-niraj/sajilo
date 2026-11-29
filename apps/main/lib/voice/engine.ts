@@ -298,6 +298,17 @@ export function handle(state: EngineState, text: string, book: VoiceBook): Step 
             }
             return done({}, (who.owes ?? 0) > 0 ? R.owed(who.name, who.owes!) : R.owesNothing(who.name))
         }
+        case "next": {
+            const onCards = new Set(state.cards.map((c) => c.who?.id))
+            const who = book.route
+                .filter((id) => (!book.marks[id] || book.marks[id]!.status === "pending") && !onCards.has(id))
+                .map((id) => book.people.find((p) => p.id === id && p.kind === "customer"))
+                .find(Boolean)
+            if (!who) return done({}, R.noneLeft)
+            const card: VoiceCard = { id: cardId(), who, options: [], heard: who.name, amount: who.daily ?? null, kind: (who.owes ?? 0) > 0 ? null : "deposit", date: book.today, provider: null, stock: null }
+            const cards = [...state.cards, card]
+            return done({ cards, awaiting: null }, prompt(cards, book, lang))
+        }
         case "close_day": {
             if (book.lockedToday) return done({}, R.dayLocked)
             const expected = book.collectionToday + book.rechargeCashToday

@@ -45,6 +45,8 @@ export type Parsed =
     /** next: the next shop to visit (after `match` when he named someone); left: how many and how much is still to come; about: one customer today */
     | { type: "ask"; question: "missed" | "cash" | "owed" | "next" | "left" | "about"; match: NameMatch<Who> | null }
     | { type: "close_day" }
+    /** "next", "agla", "arko": make the card for the next shop on the route */
+    | { type: "next" }
     | { type: "unknown" }
 
 const set = (...w: string[]) => new Set(w)
@@ -287,6 +289,8 @@ const YES_TAIL = set("do", "dijiye", "dinus", "dinu", "gara", "garnus", "garidin
 function askOf(words: string[], people: Who[], question: boolean, hasNumber: boolean): Parsed | null {
     if (hasNumber) return null
     const customers = people.filter((p) => p.kind === "customer")
+    // "next please", "agla", "arko customer": a command, so the card for the next shop opens
+    if (has(words, NEXT) && !question && words.filter((w) => !NEXT.has(w) && !FILLER.has(w) && !PERSON.has(w)).length <= 1) return { type: "next" }
     // "who is next", "pahila kaslai jaane", "Sita ke baad kaun"
     if ((has(words, NEXT) && (question || has(words, PERSON))) || (has(words, AFTER) && question)) {
         const m = has(words, AFTER) ? findName(words, customers) : null

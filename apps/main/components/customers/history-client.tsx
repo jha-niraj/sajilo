@@ -190,7 +190,7 @@ export function HistoryClient({
                         )}
                         <p className="text-ink-3">
                             {t("startDate")}: {date(h.customer.startDate, true)}
-                            {h.arrears > 0 && ` · ${t("dueOld", { amount: money(h.arrears), days: h.arrearsDays })}`}
+                            {h.arrears > 0 && ` · ${t(h.arrearsDays === 1 ? "dueOldOne" : "dueOld", { amount: money(h.arrears), days: h.arrearsDays })}`}
                         </p>
                     </section>
                 )}

@@ -164,4 +164,17 @@ describe("voice loop", () => {
         const all = Object.fromEntries(["c1", "c2", "c3", "c4", "c5"].map((id) => [id, { status: "paid", amount: 1 }]))
         expect(run(["who is next?"], book({ marks: all }), initialState("en"))[0]!.say).toBe("Everyone is done for today.")
     })
+
+    it("next as a command opens the next shop's card; haan saves it", () => {
+        const b = book({ marks: { c1: { status: "paid", amount: 500 } } })
+        const [n, y] = run(["next please", "haan"], b, initialState("en"))
+        expect(n!.state.cards[0]!.who?.id).toBe("c2")
+        expect(n!.state.cards[0]!.amount).toBe(200)
+        expect(y!.effects[0]).toMatchObject({ type: "save" })
+        const [a, b2] = run(["agla", "agla"], b)
+        expect(a!.state.cards.map((c) => c.who?.id)).toEqual(["c2"])
+        expect(b2!.state.cards.map((c) => c.who?.id)).toEqual(["c2", "c3"])
+        expect(run(["who is next?"], b, initialState("en"))[0]!.state.cards).toHaveLength(0)
+    })
 })
+

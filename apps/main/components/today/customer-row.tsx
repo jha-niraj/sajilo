@@ -70,7 +70,7 @@ export const CustomerRow = memo(function CustomerRow({
                             )}
                             {view.arrears > 0 && (
                                 <span className="font-medium text-late">
-                                    {t("dueOld", { amount: money(view.arrears), days: view.arrearsDays })}
+                                    {t(view.arrearsDays === 1 ? "dueOldOne" : "dueOld", { amount: money(view.arrears), days: view.arrearsDays })}
                                 </span>
                             )}
                             {view.arrears === 0 && view.advance > 0 && (

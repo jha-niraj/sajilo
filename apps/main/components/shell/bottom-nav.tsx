@@ -42,7 +42,8 @@ const WARM: QueuedPrefetch[] = [
 ]
 
 /** Room above the bar for the selected tab to rise into. */
-const RISE = 22
+// Room above the bar for the arch; kept low so the bar takes little of the screen.
+const RISE = 12
 const BAR = 56
 const MUNSHI = 2
 
@@ -56,8 +57,8 @@ function archFor(w: number, index: number) {
     const cell = w / 5
     const cx = cell * (index + 0.5)
     const munshi = index === MUNSHI
-    const half = munshi ? 50 : Math.min(cell / 2 + 4, 52)
-    const top = munshi ? -4 : 6
+    const half = munshi ? 42 : Math.min(cell / 2 + 4, 52)
+    const top = munshi ? -2 : 4
     const r = (n: number) => Math.round(n * 10) / 10
     const x1 = cx - half
     const x2 = cx + half
@@ -156,10 +157,10 @@ export function BottomNav({ activePath }: { activePath?: string } = {}) {
                         href="/munshi"
                             aria-label={t("navMunshi")}
                         aria-current={munshiActive ? "page" : undefined}
-                        className="group -mt-4 flex flex-col items-center gap-1"
+                        className="group -mt-2.5 flex flex-col items-center gap-1"
                     >
-                        <span className="relative flex h-12 w-12 items-center justify-center transition-transform group-active:scale-95">
-                            <SkyOrb size={48} active={munshiActive} />
+                        <span className="relative flex h-11 w-11 items-center justify-center transition-transform group-active:scale-95">
+                            <SkyOrb size={44} active={munshiActive} />
                         </span>
                         <span className={cn("text-[11px] leading-none", munshiActive ? "font-semibold text-sky-ink" : "font-medium text-ink-2")}>{t("navMunshi")}</span>
                     </Link>

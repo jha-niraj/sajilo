@@ -60,7 +60,7 @@ export function ProposalCard({
                 <span
                     className={cn(
                         "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
-                        p.status === "done" ? "bg-paid text-white" : p.status === "failed" ? "bg-miss-soft text-miss" : "bg-saffron-soft text-saffron",
+                        p.status === "done" ? "bg-sky-soft text-sky-ink ring-1 ring-sky-wash" : p.status === "failed" ? "bg-miss-soft text-miss" : "bg-saffron-soft text-saffron",
                     )}
                 >
                     {p.status === "done" ? <Check className="h-5 w-5" strokeWidth={3} /> : p.status === "failed" ? <CircleAlert className="h-5 w-5" /> : <Icon className="h-5 w-5" />}
@@ -69,7 +69,7 @@ export function ProposalCard({
                     <p className={cn("text-[15px] font-semibold leading-snug text-ink", p.status === "cancelled" && "text-ink-3 line-through")}>{p.title}</p>
                     {p.lines.length > 0 && <p className="mt-0.5 text-[14px] text-ink-3">{p.lines.join(" · ")}</p>}
                     {!pending && (
-                        <p className={cn("mt-1 text-[13px] font-semibold", p.status === "done" ? "text-paid" : p.status === "failed" ? "text-miss" : "text-ink-3")}>
+                        <p className={cn("mt-1 text-[13px] font-semibold", p.status === "done" ? "text-sky-ink" : p.status === "failed" ? "text-miss" : "text-ink-3")}>
                             {p.status === "done" ? t("savedDone") : p.status === "failed" ? t("failedLabel") : t("cancelledLabel")}
                         </p>
                     )}

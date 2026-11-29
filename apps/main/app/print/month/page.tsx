@@ -133,7 +133,7 @@ export default async function PrintMonthPage({ searchParams }: { searchParams: P
                 </table>
             </ScrollArea>
 
-            <section className="mt-4 flex items-start justify-between gap-8 text-[12px]">
+            <section className="mt-4 flex flex-wrap items-start justify-between gap-x-8 gap-y-2 text-[12px]">
                 <div className="space-y-0.5">
                     <p>
                         {lang === "ne" ? "ग्राहक संख्या" : "Customers"}: <b>{lang === "ne" ? toNepaliDigits(rows.length) : rows.length}</b>
@@ -142,7 +142,7 @@ export default async function PrintMonthPage({ searchParams }: { searchParams: P
                         {t("grandTotal")}: <b className="text-[14px]">{money(r.grandTotal)}</b>
                     </p>
                 </div>
-                <div className="grid flex-1 grid-cols-2 gap-12 pt-8">
+                <div className="grid min-w-56 flex-1 grid-cols-2 gap-6 pt-8 sm:gap-12">
                     <div className="border-t border-black pt-1">{lang === "ne" ? "संकलनकर्ताको दस्तखत" : "Collector signature"}</div>
                     <div className="border-t border-black pt-1">{lang === "ne" ? "बैंकको दस्तखत / छाप" : "Bank signature / stamp"}</div>
                 </div>

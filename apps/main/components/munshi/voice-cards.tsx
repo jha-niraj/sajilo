@@ -208,7 +208,7 @@ export function UndoBar({ label, at, onUndo }: { label: string; at: number; onUn
     return (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="relative w-full overflow-hidden rounded-2xl bg-ink text-paper">
             <div className="flex items-center gap-3 px-4 py-3">
-                <Check className="h-5 w-5 shrink-0 text-paid" strokeWidth={3} />
+                <Check className="h-5 w-5 shrink-0 text-sky-wash" strokeWidth={3} />
                 <p className="min-w-0 flex-1 truncate text-[15px] font-medium">{t("vcSavedLabel", { what: label })}</p>
                 <button type="button" onClick={onUndo} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-paper/15 px-3.5 text-[14px] font-semibold">
                     <RotateCcw className="h-4 w-4" /> {t("vcUndo")}

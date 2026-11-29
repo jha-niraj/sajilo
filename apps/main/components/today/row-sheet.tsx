@@ -52,7 +52,7 @@ export function RowSheet({
             title={row.customer.name}
             description={
                 before.arrears > 0
-                    ? `${t("todaysPart")} ${money(expected)} · ${t("dueOld", { amount: money(before.arrears), days: before.arrearsDays })}`
+                    ? `${t("todaysPart")} ${money(expected)} · ${t(before.arrearsDays === 1 ? "dueOldOne" : "dueOld", { amount: money(before.arrears), days: before.arrearsDays })}`
                     : `${t("todaysPart")} ${money(expected)}`
             }
         >
@@ -103,7 +103,7 @@ export function RowSheet({
                     {typed > 0 ? (
                         <>
                             <Part label={t("todaysPart")} value={money(preview.toToday)} />
-                            {preview.toOld > 0 && <Part label={t("oldDuePart", { days: preview.oldDaysSettled })} value={money(preview.toOld)} className="text-late" />}
+                            {preview.toOld > 0 && <Part label={t(preview.oldDaysSettled === 1 ? "oldDuePartOne" : "oldDuePart", { days: preview.oldDaysSettled })} value={money(preview.toOld)} className="text-late" />}
                             {preview.toAdvance > 0 && <Part label={t("extraPart")} value={money(preview.toAdvance)} className="text-paid" />}
                             {preview.todayOutstanding + preview.arrears > 0 && (
                                 <Part label={t("stillDue")} value={money(preview.todayOutstanding + preview.arrears)} className="text-miss" />

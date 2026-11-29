@@ -49,7 +49,6 @@ export function RechargeClient({ initial }: { initial: RechargeData }) {
     const [hidden, setHidden] = useState<Set<string>>(() => new Set())
     const [loading, startTransition] = useTransition()
 
-    useEffect(() => setPoolState(savedPool()), [])
     const setPool = (p: Pool) => {
         setPoolState(p)
         try {
@@ -101,6 +100,15 @@ export function RechargeClient({ initial }: { initial: RechargeData }) {
         return p ? personLabel(p, data.customers) : "-"
     }
     const inHand = dayState[pool].stock
+    // Open on the stock he used last; if that one is empty and another has stock, open on the fullest instead.
+    const [opened, setOpened] = useState(false)
+    useEffect(() => {
+        if (opened) return
+        setOpened(true)
+        const saved = savedPool()
+        const stocked = (Object.keys(dayState) as Pool[]).filter((p) => dayState[p].stock > 0).sort((a, b) => dayState[b].stock - dayState[a].stock)
+        setPoolState(dayState[saved].stock > 0 || !stocked[0] ? saved : stocked[0])
+    }, [opened, dayState])
 
     const sell = async (amount: number, who?: PersonPick, online = false, quiet = false) => {
         const id = newOpId()

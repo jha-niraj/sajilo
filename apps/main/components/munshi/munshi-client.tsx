@@ -22,6 +22,7 @@ import { confirmProposal, deleteConversation, listConversations, munshiSpeak, sa
 import type { MunshiConversationSummary, MunshiMessage, MunshiStreamFrame, MunshiTurnResult, Proposal } from "@/lib/munshi/types"
 import type { DictKey } from "@/lib/dict"
 import { Orb, type OrbState } from "./orb"
+import { SkyOrb } from "./sky-orb"
 import { ProposalCard } from "./proposal-card"
 import { useVoiceSession } from "./use-voice-session"
 import { useDictation } from "./use-dictation"
@@ -924,8 +925,8 @@ function ChatView(props: {
                                     )}
                                 >
                                     {m.role === "assistant" && (
-                                        <span className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-saffron">
-                                            <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-[#ffb36b] to-[#7b61ff]" /> {t("munshi")}
+                                        <span className="mb-1 flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-sky-ink">
+                                            <SkyOrb size={14} /> {t("munshi")}
                                         </span>
                                     )}
                                     {m.via === "voice" && m.role === "user" && <Mic className="-mt-0.5 mr-1.5 inline h-3.5 w-3.5 opacity-60" />}
@@ -1014,12 +1015,7 @@ function ChatWelcome({ onPick }: { onPick: (text: string) => void }) {
     const { t } = useI18n()
     return (
         <div className="flex flex-col items-center px-1 pb-2 pt-8 text-center">
-            <span className="relative flex h-16 w-16 items-center justify-center">
-                <span className="absolute -inset-3 rounded-full bg-[radial-gradient(circle,rgb(232_140_70/0.35),transparent_65%)] blur-md" />
-                <span className="relative h-16 w-16 rounded-full bg-[radial-gradient(circle_at_32%_26%,#fff2e2_0%,#ffb36b_28%,#e3611c_62%,#7b61ff_125%)] shadow-[0_12px_30px_-12px_rgb(200_97_31/0.7)]">
-                    <span className="absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,rgb(255_255_255/0.7),transparent_38%)]" />
-                </span>
-            </span>
+            <SkyOrb size={64} />
             <h2 className="mt-4 text-[19px] font-semibold text-ink">{t("chatWelcomeTitle")}</h2>
             <p className="mt-1 max-w-xs text-[14px] leading-snug text-ink-2">{t("chatWelcomeSub")}</p>
             <div className="mt-6 grid w-full grid-cols-2 gap-2">
