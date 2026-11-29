@@ -1,7 +1,8 @@
 import "server-only"
 import { db, and, eq, asc } from "@repo/db"
 import { customer, borrower } from "@repo/db/schema"
-import { adToBs, bsToAd, formatBs, toNepaliDigits } from "@repo/calendar"
+import { z } from "zod"
+import { addAdDays, adToBs, bsToAd, formatBs, toNepaliDigits } from "@repo/calendar"
 import { listLoans } from "@/lib/lending/server"
 import type { MunshiToolContext } from "./types"
 
@@ -28,6 +29,24 @@ export async function activeCustomers(ctx: Pick<MunshiToolContext, "collectorId"
         .from(customer)
         .where(and(eq(customer.collectorId, ctx.collectorId), eq(customer.isActive, true)))
         .orderBy(asc(customer.routeOrder))
+}
+
+/** Stopped customers too, for "start Mohan again" and searches. */
+export async function allCustomers(ctx: Pick<MunshiToolContext, "collectorId">) {
+    return db.select().from(customer).where(eq(customer.collectorId, ctx.collectorId)).orderBy(asc(customer.routeOrder))
+}
+
+/** A Bikram Sambat date argument, shared by every tool that takes a day. */
+export const bsDateArg = z.object({ year: z.number(), month: z.number().describe("1-12, Baishakh = 1"), day: z.number() })
+
+/** A day he named: a BS date, or N days ago (1 = yesterday). Defaults to today; never after today. */
+export function dayArg(ctx: Pick<MunshiToolContext, "today">, on?: { year?: number; month?: number; day?: number } | null, daysAgo?: number | null): string | null {
+    if (on) {
+        const ad = bsArgToAd(on)
+        return ad && ad <= ctx.today ? ad : null
+    }
+    if (daysAgo && daysAgo > 0) return addAdDays(ctx.today, -Math.round(daysAgo))
+    return ctx.today
 }
 
 export async function borrowers(ctx: Pick<MunshiToolContext, "collectorId">) {

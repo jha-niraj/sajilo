@@ -1,10 +1,11 @@
 import "server-only"
 import { z } from "zod"
 import { makeTool } from "@repo/ai/agent"
-import { rechargeBuy, rechargeCount, rechargePayback, rechargeSale } from "@/actions/recharge.action"
+import { rechargeBuy, rechargeCount, rechargePayback, rechargeRemove, rechargeSale } from "@/actions/recharge.action"
 import { normalizePhone } from "@/lib/phone"
 import { poolOf, suggestPaid } from "@/lib/recharge/ledger"
 import { cardWords, matchName, notFound } from "../resolve"
+import { tr, writeStep } from "../write-step"
 import type { MunshiToolContext, MunshiWriteDef } from "../types"
 import { rechargeBook } from "./recharge-reads"
 
@@ -212,6 +213,48 @@ export const rechargePaidBackDef: MunshiWriteDef = {
                 const slot = ctx.claimWriteSlot("rechargePaidBack")
                 if (slot) return slot
                 return ctx.commit("recharge_payback", payload, () => rechargePaidBackDef.commit(payload, ctx))
+            },
+        }),
+}
+
+export const rechargeUndoDef: MunshiWriteDef = {
+    name: "rechargeUndo",
+    kind: "recharge_undo",
+    capability: "remove the last recharge entry saved by mistake (a sale, purchase, count or payback)",
+    isWrite: true,
+    commit: async (p) => {
+        await rechargeRemove({ id: String(p.id) })
+        return { ok: true, message: "removed" }
+    },
+    build: (ctx) =>
+        makeTool({
+            description: "WRITE ACTION. Remove the most recent recharge entry this month (optionally only for a person's name). Step 1: confirm=false (the card shows what it was). Step 2: after yes, confirm=true.",
+            parameters: z.object({ name: z.string().optional().describe("only that person's last entry"), confirm: z.boolean().optional() }),
+            execute: async ({ name, confirm }) => {
+                const { data, people } = await rechargeBook(ctx)
+                let events = [...data.events].sort((a, b) => b.at - a.at)
+                if (name) {
+                    const m = matchName(people, name)
+                    if (!m.hit) return notFound(m.candidates)
+                    events = events.filter((e) => "personId" in e && e.personId === m.hit!.id)
+                }
+                const e = events[0]
+                if (!e) return { error: "no recharge entry to remove this month" }
+                const w = cardWords(ctx.lang)
+                const who = "personId" in e && e.personId ? people.find((p) => p.id === e.personId)?.name : null
+                const desc =
+                    e.type === "sell" ? `${tr(ctx.lang, "Sale", "बिक्री")} ${w.rs(e.amount)}${who ? ` · ${who}` : ""}` :
+                    e.type === "buy" ? `${tr(ctx.lang, "Purchase", "खरिद")} ${w.rs(e.face)}` :
+                    e.type === "payback" ? `${tr(ctx.lang, "Payback", "फिर्ता")} ${w.rs(e.amount)}${who ? ` · ${who}` : ""}` :
+                    `${tr(ctx.lang, "Count", "गन्ती")} ${w.rs(e.stock)}`
+                return writeStep(ctx, rechargeUndoDef, {
+                    confirm,
+                    payload: { id: e.id },
+                    title: tr(ctx.lang, `Remove: ${desc}`, `हटाउने: ${desc}`),
+                    lines: [w.date(e.date)],
+                    args: { name },
+                    preview: `Remove the last recharge entry: ${desc} on ${w.date(e.date)}`,
+                })
             },
         }),
 }

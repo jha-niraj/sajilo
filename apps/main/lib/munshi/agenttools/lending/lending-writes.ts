@@ -1,9 +1,10 @@
 import "server-only"
 import { z } from "zod"
 import { makeTool } from "@repo/ai/agent"
-import { addRepayment, createLoan } from "@/actions/loan.action"
+import { addRepayment, createLoan, deleteRepayment, setLoanStatus } from "@/actions/loan.action"
 import { getSettings } from "@/lib/collection/server"
 import { activeLoansNamed, borrowers, bsArgToAd, bsLabel, cardWords, matchName, notFound } from "../resolve"
+import { tr, writeStep } from "../write-step"
 import type { MunshiWriteDef } from "../types"
 
 export const addLoanDef: MunshiWriteDef = {
@@ -96,6 +97,66 @@ export const addRepaymentDef: MunshiWriteDef = {
                 const slot = ctx.claimWriteSlot("addRepayment")
                 if (slot) return slot
                 return ctx.commit("add_repayment", payload, () => addRepaymentDef.commit(payload, ctx))
+            },
+        }),
+}
+
+export const closeLoanDef: MunshiWriteDef = {
+    name: "closeLoan",
+    kind: "close_loan",
+    capability: "mark a loan as settled / closed",
+    isWrite: true,
+    commit: async (p) => {
+        await setLoanStatus(String(p.loanId), "closed")
+        return { ok: true, message: "loan closed" }
+    },
+    build: (ctx) =>
+        makeTool({
+            description: "WRITE ACTION. Close (settle) a borrower's active loan. If they still owe money, record the repayment first with addRepayment, or tell him what is still owed. Step 1: confirm=false. Step 2: after yes, confirm=true.",
+            parameters: z.object({ name: z.string(), confirm: z.boolean().optional() }),
+            execute: async ({ name, confirm }) => {
+                const m = matchName(await activeLoansNamed(ctx), name)
+                if (!m.hit) return notFound(m.candidates)
+                const w = cardWords(ctx.lang)
+                return writeStep(ctx, closeLoanDef, {
+                    confirm,
+                    payload: { loanId: m.hit.id },
+                    title: tr(ctx.lang, `Close ${m.hit.borrowerName}'s loan`, `${m.hit.borrowerName} को सापटी बन्द`),
+                    lines: m.hit.statement.total > 0 ? [w.owesToday(m.hit.statement.total)] : [],
+                    args: { name: m.hit.borrowerName },
+                    preview: `Close ${m.hit.borrowerName}'s loan (still owes Rs ${m.hit.statement.total} today)`,
+                })
+            },
+        }),
+}
+
+export const removeRepaymentDef: MunshiWriteDef = {
+    name: "removeRepayment",
+    kind: "remove_repayment",
+    capability: "remove a repayment saved by mistake (the borrower's last one)",
+    isWrite: true,
+    commit: async (p) => {
+        await deleteRepayment(String(p.repaymentId))
+        return { ok: true, message: "repayment removed" }
+    },
+    build: (ctx) =>
+        makeTool({
+            description: "WRITE ACTION. Remove a borrower's most recent repayment (a mistake). Step 1: confirm=false. Step 2: after yes, confirm=true.",
+            parameters: z.object({ name: z.string(), confirm: z.boolean().optional() }),
+            execute: async ({ name, confirm }) => {
+                const m = matchName(await activeLoansNamed(ctx), name)
+                if (!m.hit) return notFound(m.candidates)
+                const last = m.hit.repayments.at(-1)
+                if (!last) return { error: `${m.hit.borrowerName} has no repayments` }
+                const w = cardWords(ctx.lang)
+                return writeStep(ctx, removeRepaymentDef, {
+                    confirm,
+                    payload: { repaymentId: last.id },
+                    title: tr(ctx.lang, `Remove ${m.hit.borrowerName}'s repayment ${w.rs(last.amount)}`, `${m.hit.borrowerName} को ${w.rs(last.amount)} फिर्ता हटाउने`),
+                    lines: [w.date(last.date)],
+                    args: { name: m.hit.borrowerName },
+                    preview: `Remove the Rs ${last.amount} repayment from ${w.date(last.date)}`,
+                })
             },
         }),
 }

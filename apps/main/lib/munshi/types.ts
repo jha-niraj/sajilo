@@ -1,4 +1,23 @@
-export type ProposalKind = "mark_payment" | "add_customer" | "add_loan" | "add_repayment" | "recharge_sale" | "recharge_buy" | "recharge_count" | "recharge_payback"
+export type ProposalKind =
+    | "mark_payment"
+    | "mark_many"
+    | "close_day"
+    | "reopen_day"
+    | "add_customer"
+    | "update_customer"
+    | "move_customer"
+    | "customer_active"
+    | "add_holiday"
+    | "remove_holiday"
+    | "add_loan"
+    | "add_repayment"
+    | "close_loan"
+    | "remove_repayment"
+    | "recharge_sale"
+    | "recharge_buy"
+    | "recharge_count"
+    | "recharge_payback"
+    | "recharge_undo"
 
 /** An action Munshi wants to take. Nothing changes until he confirms it on screen (or says yes). */
 export interface Proposal {
