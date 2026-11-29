@@ -28,6 +28,8 @@ const CUSTOMERS: [string, number][] = [
 
 /** Who missed which day (days back from today): shop closed, no money, or simply not marked. */
 const HISTORY_DAYS = 30
+// The collector's name on More and on the printed register; set on every run so the demo always reads right.
+const DEMO_NAME = process.env.DEMO_NAME ?? 'Ram Prasad Jha'
 
 const MISSES: Record<string, Record<number, 'shop_closed' | 'no_money' | 'skip'>> = {
     'Ram Babu': { 2: 'shop_closed' },
@@ -53,7 +55,7 @@ async function createDemoAccount(): Promise<{ id: string }[]> {
     const id = crypto.randomUUID()
     const now = new Date()
     await db.batch([
-        db.insert(user).values({ id, name: process.env.DEMO_NAME ?? 'Demo Collector', email: `${DEMO_PHONE.replace(/\D/g, '')}@phone.sajilo.app`, phoneNumber: DEMO_PHONE }),
+        db.insert(user).values({ id, name: DEMO_NAME, email: `${DEMO_PHONE.replace(/\D/g, '')}@phone.sajilo.app`, phoneNumber: DEMO_PHONE }),
         db.insert(account).values({ id: crypto.randomUUID(), accountId: id, providerId: 'credential', userId: id, password: await hashPassword(pin), createdAt: now, updatedAt: now }),
         db.insert(collectorSettings).values({ userId: id, language: 'en' }),
     ])
@@ -67,6 +69,7 @@ async function main() {
     const today = nepalToday()
 
     await db.batch([
+        db.update(user).set({ name: DEMO_NAME }).where(eq(user.id, me)),
         db.delete(rechargeEntry).where(eq(rechargeEntry.collectorId, me)),
         db.delete(rechargeDay).where(eq(rechargeDay.collectorId, me)),
         db.delete(rechargePerson).where(eq(rechargePerson.collectorId, me)),

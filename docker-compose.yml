@@ -45,7 +45,7 @@ services:
       <<: *app-env
       DEMO_PHONE: "+9779503517330"
       DEMO_PIN: "3110"
-      DEMO_NAME: Demo Collector
+      DEMO_NAME: Ram Prasad Jha
     command: >
       sh -c "DATABASE_URL=postgres://postgres:postgres@postgres:5432/sajilo pnpm exec drizzle-kit push --force
       && pnpm exec tsx src/seed-demo.ts"
