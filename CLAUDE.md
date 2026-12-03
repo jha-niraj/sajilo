@@ -23,7 +23,7 @@ Production-ready Next.js monorepo. Clone, fill `.env` files, run `pnpm --filter 
 | Image hosting | Cloudinary (unsigned for avatars, signed API for bulk) |
 | Email | Resend (via `@repo/auth` - `resend` dep) |
 | UI components | Shadcn/ui + Radix UI (`@repo/ui`) |
-| Loaders | `DotmSquare11` (inline), `PageLoader` (full-page) |
+| Loaders | `Spinner` (inline), `PageLoader` (full-page) |
 | Styling | Tailwind CSS v4 |
 | Language | TypeScript 5.9 |
 | DB driver | @neondatabase/serverless (neon-http) |
@@ -206,7 +206,13 @@ Sajilo is an offline-first PWA for a bank daily-savings collector (Phase 1: dail
 - Keep the file name `middleware.ts` (edge). OpenNext on Workers does not run Node "proxy" yet. Next is pinned to 16.3.x until OpenNext supports 16.4.
 
 ### Routes
-`/` (public landing page), `/about` (public, the founder story + contact), `/login` (sign in; signed-out visits to app pages land here with `?returnTo=`), `/signup` (phone + 4-digit PIN via Better Auth phoneNumber plugin), `/munshi`, `/today` (tick list, offline), `/today/finish`, `/month`, `/print/month` (landscape A4 register: customers x BS days), `/customers/[id]`, `/manage`, `/scan`, `/recharge`, `/loans`, `/loans/new`, `/loans/[id]`, `/loans/calculator`, `/cash`, `/reports`, `/reports/recharge?m=2083-07`, `/more`, `/settings`, `/offline`.
+`/` (public landing page), `/about` (public, the founder story + contact), `/login` (sign in; signed-out visits to app pages land here with `?returnTo=`), `/signup` (phone + 4-digit PIN via Better Auth phoneNumber plugin), `/munshi`, `/today` (tick list, offline), `/today/finish` (`?date=` any past day: reopen, fix, recount, close), `/cash-differences`, `/month` (export sheet: the bank's deposit form or the register), `/print/month` (landscape A4 register: customers x BS days), `/customers/[id]`, `/manage`, `/scan`, `/recharge`, `/loans`, `/loans/new`, `/loans/[id]`, `/loans/calculator`, `/cash`, `/reports`, `/reports/recharge?m=2083-07`, `/more`, `/settings`, `/offline`.
+
+### Day close and cash differences
+Closing stores the counted cash; difference = counted + settlements - collected (`lib/collection/cash-differences.ts`, tested), never stored, so fixing an entry on that day clears it. `/cash-differences` lists short/extra days; settling (found / own pocket / other, or fix an entry via that day's Finish) is a `cash_settlement` row, queued offline (`cashSettle` / `cashUnsettle`). Munshi: `getCashDifferences`, `settleCashDifference`. A day's snapshot also holds customers stopped later who were marked that day.
+
+### Bank deposit form
+Month's export sheet makes his bank's monthly deposit form first (`lib/reports/bank-form.ts` pure + tested, `components/month/bank-form.tsx`): collector name, branch and collector code (Settings), मिति (bank deadline day), खाताधारीको नाम | योजना (`customer.schemeNo`) | खाता नं० | मूल्य वर्ग | जम्मा रकम, 25 rows a page, total and the note count (नगद विवरण) on the last page; order by account no. or route; Print, PDF (`pagesPdf`), Share, CSV. The day register stays as the second choice.
 
 ### Offline
 `lib/offline/store.ts` (Dexie: day snapshots + outbox) and `lib/offline/sync.ts` (flush on online/visibility/30s). `public/sw.js` caches the app shell and pages (network-first). Server actions in `actions/` are the only API.
@@ -255,7 +261,7 @@ Sajilo is an offline-first PWA for a bank daily-savings collector (Phase 1: dail
 `/login` is PIN-only when the phone is remembered on the device (`lib/device-account.ts`); otherwise it asks the number once (joined +977 boxes, `components/auth/phone-input.tsx`). `/signup` = name -> number -> PIN -> confirm -> `/munshi?welcome=1`.
 
 ### Scan import
-Photo -> `@repo/sarvamai` digitise (ne-IN, handwritten, md) -> `lib/scan/structure.ts` (JSON from the `munshiModel()` model; falls back to a line parser without one) -> review screen -> `applyScan`. Photo kept in R2 when `R2_*` is set (shown via `/api/scan-photo/[id]`). Every scan is a `scan_job` row: `/scan?id=` reopens it, edits autosave to `scan_job.draft` (`saveScanDraft`), `applyScan` claims the job (`review` -> `applied`) before saving so it can't apply twice, and the pick screen lists Recent scans (`recentScans`, `deleteScan`).
+Photo -> `@repo/sarvamai` digitise (ne-IN, handwritten, md) -> `lib/scan/structure.ts`. With the photo in R2 and `ANTHROPIC_API_KEY`, Claude Opus 5.5 (`scanPhotoModel()`) reads the PHOTO itself with Sarvam's text as a second opinion and a key to his handwriting (`lib/scan/photo-prompt.ts`: Sarvam reads his १ as 9, ७ as 6, ९ as 5 and ditto marks as 11). Otherwise JSON from the `munshiModel()` model over the text, else a line parser. Rows carry scheme no., opened-on date and per-field doubts; `lib/scan/checks.ts` adds code checks (6-digit account, duplicates, a break in a rising run, odd amounts). A poll claims the job (`error = "claim:<ms>"`) before calling the model, so overlapping polls never pay twice; `rereadScan` reads a page again -> review screen -> `applyScan`. Photo kept in R2 when `R2_*` is set (shown via `/api/scan-photo/[id]`). Every scan is a `scan_job` row: `/scan?id=` reopens it, edits autosave to `scan_job.draft` (`saveScanDraft`), `applyScan` claims the job (`review` -> `applied`) before saving so it can't apply twice, and the pick screen lists Recent scans (`recentScans`, `deleteScan`).
 
 ### Env (`apps/main/.env`)
 `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `AUTH_COOKIE_PREFIX=sajilo`, `SARVAM_API_KEY`, optional `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`, `R2_*`, `RESEND_*`.
@@ -423,7 +429,7 @@ accordion, alert, alert-dialog, avatar, badge, button, calendar, card, carousel,
 **Custom components:**
 - `confirm-dialog` - confirmation modal with destructive variant
 - `data-table` - generic sortable/searchable/paginated table (see below)
-- `dotm-square-11` - animated dot-grid loader for inside buttons
+- `spinner` - plain spinning circle (lucide LoaderCircle) for inside buttons; `size` in px
 - `empty-state` - consistent empty list state
 - `loader` - `PageLoader` (full-page) + `InlineLoader` (standalone spinner)
 - `page-header` - page title + breadcrumb + description + action slot
@@ -496,10 +502,10 @@ const columns: DataTableColumn<MyType>[] = [
 
 ### Loaders
 
-Replace all `Loader2` from lucide-react with these:
+Use these instead of a hand-rolled spinner:
 
 ```typescript
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { PageLoader, InlineLoader } from "@repo/ui/components/ui/loader"
 
 // Full-page loading:
@@ -507,7 +513,7 @@ if (loading) return <PageLoader />
 
 // Inside a button while submitting:
 <button disabled={loading}>
-    {loading ? <DotmSquare11 size={16} dotSize={2} speed={1.5} /> : "Submit"}
+    {loading ? <Spinner size={16} /> : "Submit"}
 </button>
 
 // Standalone spinner anywhere:

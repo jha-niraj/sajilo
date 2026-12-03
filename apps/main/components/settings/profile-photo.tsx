@@ -3,7 +3,7 @@
 import { useId, useState } from "react"
 import { toast } from "sonner"
 import { Camera, ImageIcon, Trash2 } from "lucide-react"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { BottomSheet } from "@/components/bottom-sheet"
 import { compressImage } from "@/components/scan/compress"
 import { uploadProfilePhoto, removeProfilePhoto } from "@/actions/profile.action"
@@ -93,7 +93,7 @@ export function ProfilePhoto({ name, initialUrl, size = 56 }: { name: string; in
                 )}
                 {busy ? (
                     <span className="absolute inset-0 flex items-center justify-center bg-ink/40 text-white">
-                        <DotmSquare11 size={20} dotSize={3} />
+                        <Spinner size={20} />
                     </span>
                 ) : (
                     <span className="absolute bottom-0 right-0 flex h-5 w-5 items-center justify-center rounded-full bg-ink text-paper ring-2 ring-card">

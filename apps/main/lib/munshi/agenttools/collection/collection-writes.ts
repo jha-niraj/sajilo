@@ -171,7 +171,7 @@ export const addCustomerDef: MunshiWriteDef = {
     capability: "add a new customer at the end of his route",
     isWrite: true,
     commit: async (p) => {
-        const res = await createCustomers([{ name: String(p.name), defaultAmount: Number(p.dailyAmount), phone: p.phone ? String(p.phone) : null }])
+        const res = await createCustomers([{ name: String(p.name), defaultAmount: Number(p.dailyAmount), phone: p.phone ? String(p.phone) : null, schemeNo: p.schemeNo ? String(p.schemeNo) : null }])
         return { ok: res.count === 1, message: res.count === 1 ? "added" : "could not add" }
     },
     build: (ctx) =>
@@ -181,19 +181,20 @@ export const addCustomerDef: MunshiWriteDef = {
                 name: z.string(),
                 dailyAmount: z.number().describe("Rupees he collects from them each day"),
                 phone: z.string().optional(),
+                schemeNo: z.string().optional().describe("the bank's scheme number (योजना), only if he says it"),
                 confirm: z.boolean().optional(),
             }),
-            execute: async ({ name, dailyAmount, phone, confirm }) => {
+            execute: async ({ name, dailyAmount, phone, schemeNo, confirm }) => {
                 const nm = name.trim()
                 const amt = Math.round(dailyAmount)
                 if (!nm || !(amt > 0)) return { error: "need a name and a daily amount above zero" }
                 const w = cardWords(ctx.lang)
                 return writeStep(ctx, addCustomerDef, {
                     confirm,
-                    payload: { name: nm, dailyAmount: amt, phone: phone ?? null },
+                    payload: { name: nm, dailyAmount: amt, phone: phone ?? null, schemeNo: schemeNo?.trim() || null },
                     title: w.newCustomer(nm),
-                    lines: [w.daily(amt), ...(phone ? [phone] : [])],
-                    args: { name: nm, dailyAmount: amt, phone },
+                    lines: [w.daily(amt), ...(phone ? [phone] : []), ...(schemeNo?.trim() ? [tr(ctx.lang, `Scheme no. ${schemeNo.trim()}`, `योजना ${schemeNo.trim()}`)] : [])],
+                    args: { name: nm, dailyAmount: amt, phone, schemeNo },
                     preview: `Add ${nm}, Rs ${amt} daily`,
                 })
             },

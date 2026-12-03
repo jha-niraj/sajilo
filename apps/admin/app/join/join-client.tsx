@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { Shield, Eye, EyeOff, ArrowRight, CheckCircle, XCircle } from "lucide-react"
 import { InlineLoader } from "@repo/ui/components/ui/loader"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { signIn } from "@repo/auth/client"
 import { toast } from "@repo/ui/components/ui/sonner"
 import { getInvitationByToken, joinAdminInvitation } from "@/actions/admin.action"
@@ -182,7 +182,7 @@ function JoinContent() {
                                     className="cursor-pointer w-full py-3 bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white font-semibold rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
                                 >
                                     {submitting ? (
-                                        <><DotmSquare11 size={14} dotSize={2} speed={1.2} /> Setting up account...</>
+                                        <><Spinner size={14} /> Setting up account...</>
                                     ) : (
                                         <>Create account & sign in <ArrowRight className="w-4 h-4" /></>
                                     )}

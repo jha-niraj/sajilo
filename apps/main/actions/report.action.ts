@@ -6,6 +6,7 @@ import { adToBs, bsMonthRange, bsToAd, addAdDays, diffAdDays } from "@repo/calen
 import { actionCollectorId } from "@/lib/session"
 import { nepalToday } from "@/lib/today"
 import { entriesUpTo, getSettings, receivedBetween } from "@/lib/collection/server"
+import { loadCashDifferences } from "@/lib/collection/cash-differences-server"
 import { buildLedger } from "@/lib/money/ledger"
 
 export interface MonthReport {
@@ -18,15 +19,20 @@ export interface MonthReport {
         id: string
         name: string
         bankAccountNo: string | null
+        schemeNo: string | null
+        startDate: string
         defaultAmount: number
         isActive: boolean
         received: number
         daysPaid: number
         dueNow: number
     }[]
-    days: { date: string; total: number; people: number }[]
+    /** cashDiff: counted + settled - collected on a counted day (0 = settled), null when not counted or it matched */
+    days: { date: string; total: number; people: number; cashDiff?: number | null }[]
     totalDueNow: number
     collectorName: string
+    /** For the bank's deposit form */
+    bankForm: { branch: string; collectorCode: string; deadlineDay: number | null }
 }
 
 export async function fetchMonthReport(year?: number, month?: number): Promise<MonthReport> {
@@ -36,11 +42,14 @@ export async function fetchMonthReport(year?: number, month?: number): Promise<M
     const y = year ?? bsToday.year
     const m = month ?? bsToday.month
     const range = bsMonthRange(y, m)
+    // Month must still open if the cash_settlement table is not there yet.
+    const cashRows = loadCashDifferences(collectorId, range).catch(() => [])
 
-    const [customers, received, me] = await Promise.all([
+    const [customers, received, me, settings] = await Promise.all([
         db.select().from(customer).where(eq(customer.collectorId, collectorId)).orderBy(asc(customer.routeOrder)),
         receivedBetween(collectorId, range.start, range.end),
         db.query.user.findFirst({ where: (u, { eq }) => eq(u.id, collectorId), columns: { name: true } }),
+        getSettings(collectorId),
     ])
 
     const entries = await entriesUpTo(
@@ -72,6 +81,8 @@ export async function fetchMonthReport(year?: number, month?: number): Promise<M
                 id: c.id,
                 name: c.name,
                 bankAccountNo: c.bankAccountNo,
+                schemeNo: c.schemeNo,
+                startDate: c.startDate,
                 defaultAmount: c.defaultAmount,
                 isActive: c.isActive,
                 received: pc.received,
@@ -83,10 +94,11 @@ export async function fetchMonthReport(year?: number, month?: number): Promise<M
 
     const lastDay = range.end < today ? range.end : today
     const days: MonthReport["days"] = []
+    const cashBy = new Map((await cashRows).map((r) => [r.date, r.diff]))
     if (range.start <= today) {
         for (let d = range.start; d <= lastDay; d = addAdDays(d, 1)) {
             const pd = perDay.get(d) ?? { total: 0, people: 0 }
-            days.push({ date: d, ...pd })
+            days.push({ date: d, ...pd, cashDiff: cashBy.get(d) ?? null })
         }
     }
 
@@ -100,6 +112,7 @@ export async function fetchMonthReport(year?: number, month?: number): Promise<M
         days,
         totalDueNow: rows.reduce((s, r) => s + r.dueNow, 0),
         collectorName: me?.name ?? "",
+        bankForm: { branch: settings.branch ?? "", collectorCode: settings.collectorCode ?? "", deadlineDay: settings.bankDeadlineDay },
     }
 }
 

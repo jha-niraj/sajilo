@@ -132,9 +132,9 @@ export function TodayClient({ deadlineSlot }: { deadlineSlot?: React.ReactNode }
                             style={{ width: `${progress}%` }}
                         />
                     </div>
-                    {rows.length > 0 && isToday && (
+                    {rows.length > 0 && (
                         <Link
-                            href="/today/finish"
+                            href={isToday ? "/today/finish" : `/today/finish?date=${day}`}
                             className={cn(
                                 "mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl text-[16px] font-semibold transition-colors",
                                 locked ? "bg-paper/10 text-paper/80" : allDone ? "bg-saffron text-white" : "bg-paper/10 text-paper",

@@ -1,9 +1,10 @@
 "use client"
 
-import { useCallback, useEffect, useId, useRef, useState } from "react"
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import { CalendarDays, Camera, Check, ChevronDown, ChevronRight, FileText, HandCoins, Images, Plus, Trash2, Users } from "lucide-react"
+import { CalendarDays, Camera, Check, ChevronDown, ChevronRight, Eye, EyeOff, FileText, HandCoins, Images, Plus, RotateCw, Trash2, Users, ZoomIn } from "lucide-react"
+import { Input } from "@repo/ui/components/ui/input"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@repo/ui/components/ui/collapsible"
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area"
 import { cn } from "@repo/ui/lib/utils"
@@ -16,7 +17,8 @@ import { PageTop } from "@/components/shell/page-top"
 import { useI18n } from "@/lib/i18n"
 import { toAsciiDigits } from "@/lib/phone"
 import { refreshDay } from "@/lib/offline/sync"
-import { applyScan, deleteScan, pollScan, recentScans, saveScanDraft, startScan, type RecentScan, type ScanDraftRow, type ScanState } from "@/actions/scan.action"
+import { applyScan, deleteScan, pollScan, recentScans, rereadScan, saveScanDraft, startScan, type RecentScan, type ScanDraftRow, type ScanState } from "@/actions/scan.action"
+import { checkScanRows, type CheckReason, type ScanField } from "@/lib/scan/checks"
 import type { CustomerRow } from "@/actions/customer.action"
 import type { DictKey } from "@/lib/dict"
 import type { ScanKind } from "@/lib/scan/structure"
@@ -27,6 +29,28 @@ import { isOnline } from "@/lib/offline/network"
 type Phase = "pick" | "opening" | "uploading" | "reading" | "structuring" | "review" | "applied" | "failed"
 
 type EditRow = ScanDraftRow
+
+const CHECK_LABEL: Record<CheckReason, DictKey> = {
+    accountDigits: "scanCheckAccountDigits",
+    accountDuplicate: "scanCheckAccountDuplicate",
+    accountRun: "scanCheckAccountRun",
+    amountOdd: "scanCheckAmountOdd",
+    amountLarge: "scanCheckAmountLarge",
+}
+const FIELD_OF: Partial<Record<keyof EditRow, ScanField>> = {
+    name: "name",
+    amount: "amount",
+    account: "account",
+    scheme: "scheme",
+    date: "date",
+    phone: "phone",
+    rate: "rate",
+    customerId: "name",
+}
+const ZOOMS = [1, 2, 3]
+
+/** Drafts saved before scheme no. and doubts existed. */
+const fillRow = (r: EditRow): EditRow => ({ ...r, scheme: r.scheme ?? "", doubt: r.doubt ?? [], note: r.note ?? "", ok: r.ok ?? false })
 
 const KIND_LABEL: Record<ScanKind, DictKey> = { customers: "scanCustomers", collections: "scanCollections", loans: "scanLoans" }
 const KIND_HINT: Record<ScanKind, DictKey> = { customers: "scanHintCustomers", collections: "scanHintCollections", loans: "scanHintLoans" }
@@ -50,7 +74,8 @@ function setUrlScan(id: string | null) {
 function safeBsToAd(d: { year: number; month: number; day: number } | null, fallback: string): string {
     if (!d) return fallback
     try {
-        return bsToAd(d)
+        const ad = bsToAd(d)
+        return ad > fallback ? fallback : ad
     } catch {
         return fallback
     }
@@ -95,6 +120,10 @@ export function ScanClient({
     const [aiUsed, setAiUsed] = useState(true)
     const [preview, setPreview] = useState<string | null>(null)
     const [saving, setSaving] = useState(false)
+    const [zoom, setZoom] = useState(1)
+    const [photoOpen, setPhotoOpen] = useState(true)
+    const [hasDraft, setHasDraft] = useState(false)
+    const rowEls = useRef(new Map<string, HTMLLIElement>())
     const cameraId = useId()
     const galleryId = useId()
 
@@ -108,9 +137,10 @@ export function ScanClient({
             if (s.status === "review" || s.status === "applied") {
                 setRawText(s.rawText)
                 setAiUsed(s.result.ai)
-                const next = s.draft ?? toEditRows(s.result)
+                const next = (s.draft ?? toEditRows(s.result)).map(fillRow)
                 savedRows.current = JSON.stringify(next)
                 setRows(next)
+                setHasDraft(Boolean(s.draft))
                 if (s.status === "applied") setApplied({ at: s.appliedAt, count: s.appliedCount })
                 setPhase(s.status)
             } else if (s.status === "failed") {
@@ -162,6 +192,7 @@ export function ScanClient({
         if (json === savedRows.current) return
         const timer = setTimeout(() => {
             savedRows.current = json
+            setHasDraft(true)
             void saveScanDraft(scanId, rows).catch(() => {})
         }, 700)
         return () => clearTimeout(timer)
@@ -175,10 +206,13 @@ export function ScanClient({
                 amount: x.dailyAmount ? String(x.dailyAmount) : "",
                 phone: x.phone ?? "",
                 account: x.accountNo ?? "",
-                date: today,
+                scheme: x.schemeNo ?? "",
+                date: safeBsToAd(x.openedOn, today),
                 rate: "",
                 customerId: "",
                 low: x.confidence === "low" || !x.dailyAmount,
+                doubt: x.dailyAmount ? x.doubt : [...x.doubt, "amount"],
+                note: x.note ?? "",
             }))
         if (r.kind === "collections")
             return r.rows.map((x, i) => {
@@ -193,6 +227,8 @@ export function ScanClient({
                     rate: "",
                     customerId,
                     low: x.confidence === "low" || !customerId || !x.date || !x.amount,
+                    doubt: x.doubt,
+                    note: x.note ?? "",
                 }
             })
         return r.rows.map((x, i) => ({
@@ -205,6 +241,8 @@ export function ScanClient({
             rate: String(x.ratePer100 ?? defaultRate),
             customerId: "",
             low: x.confidence === "low" || !x.amount || !x.date,
+            doubt: x.doubt,
+            note: x.note ?? "",
         }))
     }
 
@@ -240,10 +278,69 @@ export function ScanClient({
         void onFile(file)
     }
 
-    const update = (key: string, patch: Partial<EditRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch, low: false } : r)))
+    // Editing a field settles the model's doubt about it; the code checks below run again on the new value.
+    const update = (key: string, patch: Partial<EditRow>) =>
+        setRows((rs) =>
+            rs.map((r) => {
+                if (r.key !== key) return r
+                const touched = (Object.keys(patch) as (keyof EditRow)[]).map((k) => FIELD_OF[k])
+                return { ...r, ...patch, low: false, doubt: (r.doubt ?? []).filter((d) => !touched.includes(d)) }
+            }),
+        )
+
+    const checks = useMemo(() => checkScanRows(kind, rows), [kind, rows])
+    const flags = rows.map((r, i) => {
+        const f = new Map<ScanField, string>()
+        if (r.ok) return f
+        for (const d of r.doubt ?? []) f.set(d, t("scanCheckModel"))
+        for (const c of checks[i] ?? []) f.set(c.field, t(CHECK_LABEL[c.reason]))
+        return f
+    })
+    const needsCheck = (i: number) => !rows[i]!.ok && (rows[i]!.low || flags[i]!.size > 0)
+    const toCheck = rows.filter((_, i) => needsCheck(i)).length
+    const lastJump = useRef(-1)
+    const nextToCheck = () => {
+        const order = rows.map((_, i) => i).filter(needsCheck)
+        if (order.length === 0) return
+        const at = order.find((i) => i > lastJump.current) ?? order[0]!
+        lastJump.current = at
+        rowEls.current.get(rows[at]!.key)?.scrollIntoView({ behavior: "smooth", block: "center" })
+    }
+
+    const readAgain = async () => {
+        if (!scanId) return
+        if (!isOnline()) return void toast(t("needsInternet"))
+        if (hasDraft || JSON.stringify(rows) !== savedRows.current) {
+            const ok = await ask({ title: t("scanReadAgainTitle"), description: t("scanReadAgainBody"), confirmText: t("scanReadAgain"), cancelText: t("cancel") })
+            if (!ok) return
+        }
+        const res = await rereadScan(scanId).catch(() => ({ ok: false }))
+        if (!res.ok) return void toast.error(t("somethingWrong"))
+        setHasDraft(false)
+        setPhase("structuring")
+    }
 
     const save = async () => {
         if (!scanId) return
+        if (toCheck > 0) {
+            const ok = await ask({
+                title: t("scanUncheckedTitle", { count: toCheck }),
+                description: t("scanUncheckedBody"),
+                confirmText: t("scanSaveAnyway"),
+                cancelText: t("cancel"),
+            })
+            if (!ok) return nextToCheck()
+        }
+        const noAmount = rows.filter((r) => r.name.trim() && !(Number(r.amount) > 0)).length
+        if (noAmount > 0) {
+            const ok = await ask({
+                title: t("scanNoAmountTitle", { count: noAmount }),
+                description: t("scanNoAmountBody"),
+                confirmText: t("scanSaveAnyway"),
+                cancelText: t("cancel"),
+            })
+            if (!ok) return
+        }
         setSaving(true)
         try {
             let res: { count: number; already?: boolean }
@@ -252,7 +349,14 @@ export function ScanClient({
                     kind,
                     rows: rows
                         .filter((r) => r.name.trim() && Number(r.amount) > 0)
-                        .map((r) => ({ name: r.name, dailyAmount: Number(r.amount), phone: r.phone || null, accountNo: r.account || null })),
+                        .map((r) => ({
+                            name: r.name,
+                            dailyAmount: Number(r.amount),
+                            phone: r.phone || null,
+                            accountNo: r.account || null,
+                            schemeNo: r.scheme || null,
+                            startDate: r.date || null,
+                        })),
                 })
             } else if (kind === "collections") {
                 res = await applyScan(scanId, {
@@ -436,6 +540,7 @@ export function ScanClient({
                         <div className="flex flex-col items-center gap-3 p-6">
                             <Loader size={32} dotSize={4} />
                             <p className="text-[15px] font-medium text-ink">{phase === "structuring" ? t("structuring") : t("reading")}</p>
+                            {phase === "structuring" && preview && <p className="text-center text-[13.5px] text-ink-3">{t("scanReadingPhoto")}</p>}
                         </div>
                     </div>
                 )}
@@ -478,6 +583,66 @@ export function ScanClient({
 
                 {phase === "review" && (
                     <>
+                        {preview && rows.length > 0 && (
+                            // Sticky, so the page stays beside the row he is typing.
+                            <div className="sticky top-0 z-20 -mx-4 space-y-2 bg-paper px-4 pb-2 pt-2">
+                                {photoOpen && (
+                                    <div className="relative overflow-hidden rounded-2xl bg-ink ring-1 ring-line">
+                                        <ScrollArea orientation="both" viewportClassName="h-[30dvh] min-h-36">
+                                            {/* eslint-disable-next-line @next/next/no-img-element -- signed R2 link behind /api/scan-photo */}
+                                            <img
+                                                src={preview}
+                                                alt=""
+                                                onClick={() => setZoom((z) => ZOOMS[(ZOOMS.indexOf(z) + 1) % ZOOMS.length]!)}
+                                                style={{ width: `${zoom * 100}%`, maxWidth: "none" }}
+                                                className={cn("block h-auto", zoom < 3 ? "cursor-zoom-in" : "cursor-zoom-out")}
+                                            />
+                                        </ScrollArea>
+                                        <button
+                                            type="button"
+                                            aria-label={t("scanZoom")}
+                                            onClick={() => setZoom((z) => ZOOMS[(ZOOMS.indexOf(z) + 1) % ZOOMS.length]!)}
+                                            className="absolute right-2 top-2 flex h-9 items-center gap-1 rounded-full bg-ink/70 px-2.5 text-[13px] font-semibold text-paper"
+                                        >
+                                            <ZoomIn className="h-4 w-4" /> {zoom}x
+                                        </button>
+                                    </div>
+                                )}
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={nextToCheck}
+                                        disabled={toCheck === 0}
+                                        className={cn(
+                                            "flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-3.5 text-left text-[14px] font-semibold",
+                                            toCheck > 0 ? "bg-flag-soft text-[#8a5a08]" : "bg-paid-soft text-paid",
+                                        )}
+                                    >
+                                        {toCheck > 0 ? (
+                                            <>
+                                                <span className="min-w-0 flex-1 truncate">{t("scanToCheck", { count: toCheck })}</span>
+                                                <span className="flex shrink-0 items-center">
+                                                    {t("scanNextToCheck")} <ChevronDown className="h-4 w-4" />
+                                                </span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <Check className="h-4 w-4 shrink-0" />
+                                                <span className="min-w-0 truncate">{t("scanAllChecked")}</span>
+                                            </>
+                                        )}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPhotoOpen((o) => !o)}
+                                        aria-label={photoOpen ? t("scanHidePhoto") : t("scanShowPhoto")}
+                                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-paper-2 text-ink-2"
+                                    >
+                                        {photoOpen ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                         {rows.length === 0 ? (
                             <div className="rounded-[22px] bg-card p-5 text-center ring-1 ring-line">
                                 <p className="text-[16px] font-semibold text-ink">{t("scanNothingTitle")}</p>
@@ -490,79 +655,150 @@ export function ScanClient({
                             <p className="rounded-2xl bg-saffron-soft px-4 py-3 text-[15px] text-[#7a3d10]">{aiUsed ? t("reviewRows") : t("aiNotReady")}</p>
                         )}
                         <ul className="space-y-2.5">
-                            {rows.map((r) => (
-                                <li key={r.key} className={cn("space-y-2 rounded-[20px] bg-card p-3 ring-1", r.low ? "ring-2 ring-flag" : "ring-line")}>
-                                    <div className="flex items-center gap-2">
-                                        {kind === "collections" ? (
-                                            <div className="min-w-0 flex-1">
-                                                <Choice
-                                                    value={r.customerId}
-                                                    onChange={(v) => update(r.key, { customerId: v })}
-                                                    tone={r.customerId ? undefined : "warn"}
-                                                    options={[{ value: "", label: `${r.name} ?` }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
+                            {rows.map((r, i) => {
+                                const f = flags[i]!
+                                const mark = (field: ScanField) => (f.has(field) ? "border-flag bg-flag-soft ring-2 ring-flag/40" : undefined)
+                                const why = [...new Set([...(f.size > 0 && r.note ? [r.note] : []), ...f.values()])]
+                                return (
+                                    <li
+                                        key={r.key}
+                                        ref={(el) => {
+                                            if (el) rowEls.current.set(r.key, el)
+                                            else rowEls.current.delete(r.key)
+                                        }}
+                                        className={cn("scroll-mt-[45dvh] space-y-2 rounded-[20px] bg-card p-3 ring-1", needsCheck(i) ? "ring-2 ring-flag" : "ring-line")}
+                                    >
+                                        <div className="flex items-center gap-2">
+                                            <span className="w-6 shrink-0 text-center text-[13px] font-semibold tabular-nums text-ink-3">{i + 1}</span>
+                                            {kind === "collections" ? (
+                                                <div className="min-w-0 flex-1">
+                                                    <Choice
+                                                        value={r.customerId}
+                                                        onChange={(v) => update(r.key, { customerId: v })}
+                                                        tone={r.customerId ? undefined : "warn"}
+                                                        options={[{ value: "", label: `${r.name} ?` }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
+                                                    />
+                                                </div>
+                                            ) : (
+                                                <Input
+                                                    value={r.name}
+                                                    onChange={(e) => update(r.key, { name: e.target.value })}
+                                                    placeholder={t("name")}
+                                                    aria-label={t("name")}
+                                                    className={cn(inputCls, "min-w-0 flex-1", mark("name"))}
                                                 />
+                                            )}
+                                            <button
+                                                type="button"
+                                                aria-label={t("delete")}
+                                                onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                                                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 active:bg-miss-soft active:text-miss"
+                                            >
+                                                <Trash2 className="h-5 w-5" />
+                                            </button>
+                                        </div>
+                                        {kind === "customers" && (
+                                            <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+                                                <Labeled label={t("bankAccount")}>
+                                                    <Input
+                                                        inputMode="numeric"
+                                                        value={r.account}
+                                                        onChange={(e) => update(r.key, { account: toAsciiDigits(e.target.value) })}
+                                                        className={cn(inputCls, "tabular-nums", mark("account"))}
+                                                    />
+                                                </Labeled>
+                                                <Labeled label={t("scanSchemeNo")}>
+                                                    <Input
+                                                        inputMode="numeric"
+                                                        value={r.scheme ?? ""}
+                                                        onChange={(e) => update(r.key, { scheme: toAsciiDigits(e.target.value) })}
+                                                        className={cn(inputCls, "tabular-nums", mark("scheme"))}
+                                                    />
+                                                </Labeled>
                                             </div>
-                                        ) : (
-                                            <input value={r.name} onChange={(e) => update(r.key, { name: e.target.value })} placeholder={t("name")} className={cn(inputCls, "min-w-0 flex-1")} />
                                         )}
-                                        <button
-                                            type="button"
-                                            aria-label={t("delete")}
-                                            onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-                                            className="flex h-11 w-11 items-center justify-center rounded-full text-ink-3 active:bg-miss-soft active:text-miss"
-                                        >
-                                            <Trash2 className="h-5 w-5" />
-                                        </button>
-                                    </div>
-                                    <div className="grid grid-cols-2 gap-2">
-                                        <input
-                                            inputMode="numeric"
-                                            value={r.amount}
-                                            onChange={(e) => update(r.key, { amount: toAsciiDigits(e.target.value).replace(/\D/g, "") })}
-                                            placeholder={kind === "customers" ? t("dailyAmount") : t("amount")}
-                                            className={inputCls}
-                                        />
-                                        {kind === "customers" ? (
-                                            <input value={r.phone} onChange={(e) => update(r.key, { phone: e.target.value })} placeholder={t("phone")} className={inputCls} />
-                                        ) : (
-                                            <DateField value={r.date} onChange={(v) => update(r.key, { date: v })} max={today} className="h-11" />
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <Labeled label={kind === "customers" ? t("dailyAmount") : t("amount")}>
+                                                <Input
+                                                    inputMode="numeric"
+                                                    value={r.amount}
+                                                    onChange={(e) => update(r.key, { amount: toAsciiDigits(e.target.value).replace(/\D/g, "") })}
+                                                    className={cn(inputCls, "tabular-nums", mark("amount"))}
+                                                />
+                                            </Labeled>
+                                            <Labeled label={kind === "customers" ? t("scanOpenedOn") : t("date")}>
+                                                <div className={cn("rounded-xl", f.has("date") && "ring-2 ring-flag")}>
+                                                    <DateField value={r.date} onChange={(v) => update(r.key, { date: v })} max={today} className="h-11" />
+                                                </div>
+                                            </Labeled>
+                                        </div>
+                                        {kind === "customers" && (
+                                            <Labeled label={t("phone")}>
+                                                <Input
+                                                    inputMode="tel"
+                                                    value={r.phone}
+                                                    onChange={(e) => update(r.key, { phone: e.target.value })}
+                                                    className={cn(inputCls, mark("phone"))}
+                                                />
+                                            </Labeled>
                                         )}
-                                    </div>
-                                    {kind === "customers" && (
-                                        <input value={r.account} onChange={(e) => update(r.key, { account: e.target.value })} placeholder={t("bankAccount")} className={cn(inputCls, "w-full")} />
-                                    )}
-                                    {kind === "loans" && (
-                                        <input
-                                            inputMode="decimal"
-                                            value={r.rate}
-                                            onChange={(e) => update(r.key, { rate: toAsciiDigits(e.target.value).replace(/[^\d.]/g, "") })}
-                                            placeholder={t("rate")}
-                                            className={cn(inputCls, "w-full")}
-                                        />
-                                    )}
-                                    {r.low && <p className="text-[13px] font-medium text-[#8a5a08]">{t("unsure")}</p>}
-                                </li>
-                            ))}
+                                        {kind === "loans" && (
+                                            <Labeled label={t("rate")}>
+                                                <Input
+                                                    inputMode="decimal"
+                                                    value={r.rate}
+                                                    onChange={(e) => update(r.key, { rate: toAsciiDigits(e.target.value).replace(/[^\d.]/g, "") })}
+                                                    className={cn(inputCls, mark("rate"))}
+                                                />
+                                            </Labeled>
+                                        )}
+                                        {needsCheck(i) && (
+                                            <div className="flex items-start gap-2">
+                                                <p className="min-w-0 flex-1 text-[13px] font-medium leading-snug text-[#8a5a08]">{why.length > 0 ? why.join(" · ") : t("unsure")}</p>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setRows((rs) => rs.map((x) => (x.key === r.key ? { ...x, ok: true, low: false, doubt: [] } : x)))}
+                                                    className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-paper-2 px-3 text-[13px] font-semibold text-ink"
+                                                >
+                                                    <Check className="h-4 w-4" /> {t("scanLooksRight")}
+                                                </button>
+                                            </div>
+                                        )}
+                                    </li>
+                                )
+                            })}
                         </ul>
                         <button
                             type="button"
                             onClick={() =>
-                                setRows((rs) => [...rs, { key: `n${Date.now()}`, name: "", amount: "", phone: "", account: "", date: today, rate: String(defaultRate), customerId: "", low: false }])
+                                setRows((rs) => [
+                                    ...rs,
+                                    { key: `n${Date.now()}`, name: "", amount: "", phone: "", account: "", scheme: "", date: today, rate: String(defaultRate), customerId: "", low: false, doubt: [], note: "", ok: false },
+                                ])
                             }
                             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-paper-2 font-semibold text-ink"
                         >
                             <Plus className="h-5 w-5" /> {t("addRow")}
                         </button>
                         {rows.length > 0 && (
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={save}
-                            className="flex h-12 w-full items-center justify-center rounded-2xl bg-ink text-[16px] font-semibold text-paper disabled:opacity-30"
-                        >
-                            {t("saveAll")} · {rows.length}
-                            {kind !== "customers" && ` · ${money(rows.reduce((s, r) => s + (Number(r.amount) || 0), 0))}`}
-                        </button>
+                            <button
+                                type="button"
+                                disabled={saving}
+                                onClick={save}
+                                className="flex h-12 w-full items-center justify-center rounded-2xl bg-ink text-[16px] font-semibold text-paper disabled:opacity-30"
+                            >
+                                {t("saveAll")} · {rows.length}
+                                {kind !== "customers" && ` · ${money(rows.reduce((s, r) => s + (Number(r.amount) || 0), 0))}`}
+                            </button>
+                        )}
+                        {preview && (
+                            <button
+                                type="button"
+                                onClick={() => void readAgain()}
+                                className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-semibold text-ink-2 active:bg-paper-2"
+                            >
+                                <RotateCw className="h-4 w-4" /> {t("scanReadAgain")}
+                            </button>
                         )}
                         {rawText && (
                             <Collapsible className="rounded-2xl bg-card ring-1 ring-line">
@@ -585,4 +821,13 @@ export function ScanClient({
     )
 }
 
-const inputCls = "h-11 rounded-xl bg-paper px-3 text-[16px] text-ink outline-none ring-1 ring-line focus:ring-2 focus:ring-saffron"
+const inputCls = "h-11 rounded-xl border-line bg-paper px-3 text-[16px] text-ink hover:bg-paper focus-visible:ring-2 focus-visible:ring-saffron"
+
+function Labeled({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <label className="block min-w-0 space-y-1">
+            <span className="block truncate px-1 text-[12px] font-medium text-ink-3">{label}</span>
+            {children}
+        </label>
+    )
+}

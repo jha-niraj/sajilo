@@ -52,24 +52,40 @@ export function munshiModel(o: { fast?: boolean } = {}): MunshiModel | null {
     return { ...first, model }
 }
 
+function anthropicProvider(apiKey: string, effort: "low" | "medium" | "high") {
+    return createAnthropic({
+        apiKey,
+        // Claude 5.5 models reject `temperature`, and AI SDK v4 always sends one (0 when unset); drop it.
+        fetch: async (input, init) => {
+            if (init?.body && typeof init.body === "string") {
+                const body = JSON.parse(init.body) as Record<string, unknown>
+                delete body.temperature
+                body.output_config = { effort }
+                init = { ...init, body: JSON.stringify(body) }
+            }
+            return fetch(input, init)
+        },
+    })
+}
+
+/**
+ * The scan reader: Claude Opus 5.5 reading the photo itself. Only with an Anthropic key, since no other
+ * provider here reads his handwritten digits well enough. Effort `high`: a wrong digit in an account
+ * number costs far more than a slower read.
+ */
+export function scanPhotoModel(): MunshiModel | null {
+    const key = process.env.ANTHROPIC_API_KEY
+    if (!key || refused.has("anthropic")) return null
+    const id = "claude-opus-5-5"
+    return { model: anthropicProvider(key, "high")(id), id, provider: "anthropic" }
+}
+
 /** fast: Claude Haiku 5.5 for spoken turns, where the first word out matters more than depth. */
 function candidates(fast = false): MunshiModel[] {
     const out: MunshiModel[] = []
     if (process.env.ANTHROPIC_API_KEY) {
-        const anthropic = createAnthropic({
-            apiKey: process.env.ANTHROPIC_API_KEY,
-            // Sonnet 5.5 and Haiku 5.5 reject `temperature`, and AI SDK v4 always sends one (0 when unset); drop it.
-            // Effort `low`: Munshi answers short bookkeeping turns that are often spoken, so speed wins.
-            fetch: async (input, init) => {
-                if (init?.body && typeof init.body === "string") {
-                    const body = JSON.parse(init.body) as Record<string, unknown>
-                    delete body.temperature
-                    body.output_config = { effort: "low" }
-                    init = { ...init, body: JSON.stringify(body) }
-                }
-                return fetch(input, init)
-            },
-        })
+        // Effort `low`: Munshi answers short bookkeeping turns that are often spoken, so speed wins.
+        const anthropic = anthropicProvider(process.env.ANTHROPIC_API_KEY, "low")
         const id = fast ? "claude-haiku-5-5" : "claude-sonnet-5-5"
         out.push({ model: anthropic(id), id, provider: "anthropic" })
     }

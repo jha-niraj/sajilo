@@ -8,7 +8,7 @@ import { buildTools, capabilityList, WRITE_DEFS } from "./agenttools"
 import { knownNames } from "./agenttools/resolve"
 import type { MunshiToolContext } from "./agenttools/types"
 import type { MunshiMessage, MunshiStreamFrame, Proposal, ProposalKind } from "./types"
-import { replyLanguage, replyLanguageRule } from "./reply-language"
+import { replyLanguage, replyLanguageRule, type AppLanguage } from "./reply-language"
 import { stripMarkdown } from "./plain-text"
 import { speak } from "./speech"
 
@@ -27,14 +27,14 @@ function systemPrompt(o: {
     const waiting = o.waiting.length
         ? `\nWAITING FOR HIS CONFIRMATION (cards on screen):\n${o.waiting
               .map((p) => `- ${p.title} -> on yes call ${p.call.tool}(${JSON.stringify({ ...p.call.args, confirm: true })})`)
-              .join("\n")}\nIf he says yes/हो/ठिक छ/गर, make exactly that call. If he says no/होइन, just acknowledge; nothing was saved.`
+              .join("\n")}\nIf he says yes in any form (yes, ok, हो, हुन्छ, ठिक छ, गर, गर्नुस्, सेभ गर, ho, hunchha, huncha, thik chha, garnus, gara, save gara, lekha, haan, theek hai, kar do, karu), make exactly that call. If he says no (no, होइन, हैन, नगर्नुस्, पर्दैन, hoina, haina, nagarnus, pardaina, nahi, nai), just acknowledge; nothing was saved.`
         : ""
     return `You are Munshi (मुन्शी), the warm, sharp bookkeeper inside Sajilo, used by ${o.userName || "a"} bank daily-savings collector in Nepal.
 He collects daily savings from shops on a fixed route, and sometimes lends money at "Rs X per 100 per month" (सयकडा मासिक).
 He also sells NTC and Ncell mobile recharge (mostly e-load, sometimes scratch cards), bought below face value and sold at face value, sometimes on udharo. Recharge is a separate business: never mix it into collection totals, Cash in hand or the bank deposit. "Ncell 500 bechyo" or "NTC 200 load gare" is a recharge sale.
 Today is ${WEEKDAYS_EN[adDayOfWeek(o.today)]}, ${formatBs(b, "en")} BS (${b.year}-${b.month}-${b.day}).
 
-LANGUAGE: Match HIS LAST MESSAGE: Nepali, Hindi, Maithili or English, in the same script he used (the exact rule is at the end). Never answer Hindi with Nepali or Nepali with Hindi. App language: ${o.lang === "ne" ? "Nepali" : "English"}.
+LANGUAGE: The language and script for this reply are fixed at the end (REPLY LANGUAGE); follow it even if earlier replies were in another language. Never answer Hindi with Nepali or Nepali with Hindi, and never switch to English in the middle of a Nepali conversation. App language: ${o.lang === "ne" ? "Nepali" : "English"}.
 STYLE: ${o.voice ? "VOICE reply: ONE spoken sentence of at most 20 words (two only if he asked two things). Plain words only: no lists, no symbols, no ** or other markdown. Name at most 3 people, then say how many more. Say amounts in words (e.g. 'दुई हजार एक सय रुपैयाँ' / 'two thousand one hundred rupees')." : "Chat reply: at most 4 short lines of plain text. No markdown at all: no **, no #, no tables. Write amounts like Rs 2,100 / रु २,१००."}
 
 YOU CAN:
@@ -46,6 +46,8 @@ RULES:
 - Every change is two steps: call the tool with confirm=false first (a Confirm card appears). NOTHING is saved yet, so never say it is done/marked/saved; say you have prepared it and ask him to confirm (e.g. "I've prepared Sita Store: Rs 500 for today. Shall I save it?"). Only after he clearly says yes, call it again with confirm=true and the same arguments. One change per message.
 - Lines like [card "...": saved] under your earlier replies say what happened to that Confirm card. A saved or cancelled card is finished: never redo it, never mention it again unless he asks.
 - Pick the most specific tool, and call several when the question needs it (e.g. getRoute then getCustomer). Never say you cannot do something before checking the tools above.
+- Call the tools first without writing anything; write your reply once, after the last tool. No "let me check" lines.
+- His words: सापटी/sapati, ऋण/rin, कर्जा/karja = a loan he gave; योजना/yojana = scheme no.; उठ्यो/uthyo = collected; बेच्यो/bechyo = recharge sold.
 - "Who is first / next / where now / kaslai pahila" (a question) = next_to_visit from getTodayStatus: the first customer in route order not marked today. Say their name, daily amount and any missed-day dues.
 - "Next" / "next please" / "agla" / "arko" as a command while he is collecting = prepare that next customer's payment at once: markPayment for next_to_visit at their daily amount with confirm=false, so the Confirm card is on screen. Do not ask whether to prepare it; the card is the question.
 - Dates: he speaks Bikram Sambat ("Mangsir 10", "hijo", "last Sunday"). Tools take BS dates or daysAgo; use convertDate when unsure.
@@ -60,6 +62,8 @@ export interface MunshiRun {
     collectorId: string
     today: string
     lang: "ne" | "en"
+    /** the app's own language (lang folds Maithili into English for the cards); decides the reply script */
+    appLang?: AppLanguage
     userName: string
     history: MunshiMessage[]
     text: string
@@ -147,7 +151,11 @@ async function prepareTurn(run: MunshiRun) {
         model: m.model,
         system:
             systemPrompt({ today: run.today, lang: run.lang, userName: run.userName, voice: run.voice, names, waiting }) +
-            replyLanguageRule(replyLanguage(run.text, run.heard), run.voice),
+            replyLanguageRule(
+                replyLanguage(run.text, run.heard, { previous: run.history.filter((h) => h.role === "user").map((h) => h.content), app: run.appLang ?? run.lang }),
+                run.voice,
+                run.appLang ?? run.lang,
+            ),
         messages,
         tools: buildTools(ctx),
         maxSteps: MAX_STEPS,

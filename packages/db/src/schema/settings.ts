@@ -10,6 +10,9 @@ export const collectorSettings = pgTable('collector_settings', {
     workingDays: json('working_days').$type<number[]>().notNull().default([0, 1, 2, 3, 4, 5, 6]),
     // BS day of month the bank expects the money by. null = last day of the BS month.
     bankDeadlineDay: integer('bank_deadline_day'),
+    // Printed on the bank's deposit form (शाखा, संकलकको कोड नं.).
+    branch: text('branch'),
+    collectorCode: text('collector_code'),
     reminderDaysBefore: integer('reminder_days_before').notNull().default(3),
     defaultRatePer100: numeric('default_rate_per_100', { precision: 8, scale: 2, mode: 'number' })
         .notNull()

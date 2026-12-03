@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import {
     Shield, UserPlus, Mail, Copy, Trash2, Settings
 } from "lucide-react"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { InlineLoader } from "@repo/ui/components/ui/loader"
 import { PermissionGate } from "@/components/permission-gate"
 import { motion } from "framer-motion"
@@ -428,7 +428,7 @@ export default function AdminManagementPage() {
                             className="cursor-pointer flex-1 px-4 py-2.5 text-sm font-medium text-white bg-gradient-to-r from-red-500 to-orange-500 rounded-lg hover:from-red-600 hover:to-orange-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                         >
                             {submitting ? (
-                                <><DotmSquare11 size={14} dotSize={2} speed={1.2} />Sending...</>
+                                <><Spinner size={14} />Sending...</>
                             ) : "Send Invitation"}
                         </button>
                     </div>

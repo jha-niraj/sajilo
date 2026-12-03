@@ -3,7 +3,7 @@
 import { motion } from "framer-motion"
 import { cn } from "@repo/ui/lib/utils"
 import { BrandMark } from "@/components/brand"
-import { LangToggle } from "@/components/lang-toggle"
+import { LangSelect } from "@/components/lang-toggle"
 import { useI18n } from "@/lib/i18n"
 
 /**
@@ -33,15 +33,15 @@ export function AuthFrame({
             </div>
 
             <div className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col px-6 pt-safe pb-safe">
-                <header className="flex items-center justify-between pt-5">
-                    <div className="flex items-center gap-2.5">
+                <header className="flex items-center justify-between gap-3 pt-5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                         <BrandMark size={38} />
-                        <div className="leading-tight">
+                        <div className="min-w-0 leading-tight">
                             <p className="text-[16px] font-semibold text-ink">{t("appName")}</p>
                             <p className="text-[13px] text-ink-3">{t("tagline")}</p>
                         </div>
                     </div>
-                    <LangToggle />
+                    <LangSelect />
                 </header>
 
                 {steps && step !== undefined && (

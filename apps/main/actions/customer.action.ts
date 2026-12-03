@@ -14,6 +14,7 @@ const customerInput = z.object({
     defaultAmount: z.coerce.number().int().min(1).max(10_000_000),
     phone: z.string().trim().max(20).optional().nullable(),
     bankAccountNo: z.string().trim().max(40).optional().nullable(),
+    schemeNo: z.string().trim().max(20).optional().nullable(),
     startDate: z
         .string()
         .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -28,6 +29,7 @@ export interface CustomerRow {
     name: string
     phone: string | null
     bankAccountNo: string | null
+    schemeNo: string | null
     defaultAmount: number
     routeOrder: number
     startDate: string
@@ -43,6 +45,7 @@ export async function listCustomers(): Promise<CustomerRow[]> {
             name: customer.name,
             phone: customer.phone,
             bankAccountNo: customer.bankAccountNo,
+            schemeNo: customer.schemeNo,
             defaultAmount: customer.defaultAmount,
             routeOrder: customer.routeOrder,
             startDate: customer.startDate,
@@ -78,6 +81,7 @@ export async function createCustomers(inputs: CustomerInput[]): Promise<{ count:
                 defaultAmount: p.defaultAmount,
                 phone: p.phone || null,
                 bankAccountNo: p.bankAccountNo || null,
+                schemeNo: p.schemeNo || null,
                 note: p.note || null,
                 startDate: p.startDate ?? today,
                 routeOrder: start + i,
@@ -115,6 +119,7 @@ export async function updateCustomer(id: string, input: CustomerInput): Promise<
                 defaultAmount: p.defaultAmount,
                 phone: p.phone || null,
                 bankAccountNo: p.bankAccountNo || null,
+                schemeNo: p.schemeNo || null,
                 note: p.note || null,
                 ...(p.startDate ? { startDate: p.startDate } : {}),
             })

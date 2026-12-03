@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { Minus, Plus, Trash2 } from "lucide-react"
 import { cn } from "@repo/ui/lib/utils"
 import { Switch } from "@repo/ui/components/ui/switch"
+import { Input } from "@repo/ui/components/ui/input"
 import { DateField } from "@/components/day-picker"
 import { WEEKDAYS_EN, WEEKDAYS_NE, toNepaliDigits } from "@repo/calendar"
 import { authClient } from "@repo/auth/client"
@@ -28,6 +29,7 @@ export function SettingsClient({ initial, today }: { initial: SettingsView; toda
     const [holidayDate, setHolidayDate] = useState(today)
     const [holidayLabel, setHolidayLabel] = useState("")
     const [rate, setRate] = useState(String(initial.defaultRatePer100))
+    const [bankForm, setBankForm] = useState({ branch: initial.branch, collectorCode: initial.collectorCode })
     const [pins, setPins] = useState({ current: "", next: "" })
     const [pinBusy, setPinBusy] = useState(false)
 
@@ -117,7 +119,7 @@ export function SettingsClient({ initial, today }: { initial: SettingsView; toda
                                         {date(h.date, true)}
                                         {h.label && <span className="text-ink-3"> · {h.label}</span>}
                                     </span>
-                                    <button type="button" aria-label={t("delete")} onClick={() => removeH(h.id)} className="rounded-full p-2 text-ink-3 active:text-miss">
+                                    <button type="button" aria-label={t("delete")} onClick={() => removeH(h.id)} className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 active:text-miss">
                                         <Trash2 className="h-5 w-5" />
                                     </button>
                                 </li>
@@ -154,6 +156,34 @@ export function SettingsClient({ initial, today }: { initial: SettingsView; toda
                         <span className="text-[16px] text-ink-2">{t("remindBefore")}</span>
                         <Stepper value={s.reminderDaysBefore} min={0} max={15} onChange={(v) => patch({ reminderDaysBefore: v })} label={num(s.reminderDaysBefore)} />
                     </div>
+                </Card>
+
+                <Card title={t("bfSettingsTitle")}>
+                    <p className="-mt-1 mb-3 text-[14px] text-ink-3">{t("bfSettingsHint")}</p>
+                    <label className="block">
+                        <span className="text-[15px] text-ink-2">{t("bfBranch")}</span>
+                        <Input
+                            value={bankForm.branch}
+                            onChange={(e) => setBankForm((f) => ({ ...f, branch: e.target.value }))}
+                            className="mt-1.5 h-12 rounded-xl border-line bg-paper text-[16px] text-ink"
+                        />
+                    </label>
+                    <label className="mt-3 block">
+                        <span className="text-[15px] text-ink-2">{t("bfCollectorCode")}</span>
+                        <Input
+                            value={bankForm.collectorCode}
+                            onChange={(e) => setBankForm((f) => ({ ...f, collectorCode: e.target.value }))}
+                            className="mt-1.5 h-12 rounded-xl border-line bg-paper text-[16px] text-ink"
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        disabled={bankForm.branch.trim() === s.branch && bankForm.collectorCode.trim() === s.collectorCode}
+                        onClick={() => patch({ branch: bankForm.branch.trim(), collectorCode: bankForm.collectorCode.trim() })}
+                        className="mt-3 h-12 w-full rounded-xl bg-ink font-semibold text-paper disabled:opacity-30"
+                    >
+                        {t("save")}
+                    </button>
                 </Card>
 
                 <Card title={t("lendingSettings")}>

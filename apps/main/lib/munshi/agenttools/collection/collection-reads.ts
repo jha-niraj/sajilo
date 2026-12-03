@@ -90,11 +90,11 @@ export const getRouteDef: MunshiToolDef = {
 
 export const getCustomerDef: MunshiToolDef = {
     name: "getCustomer",
-    capability: "everything about one customer: phone, account no, note, place on the route, daily amount, what they owe, missed days, advance, last payment, recharge udharo",
+    capability: "everything about one customer: phone, account no, scheme no. (योजना), note, place on the route, daily amount, what they owe, missed days, advance, last payment, recharge udharo",
     isWrite: false,
     build: (ctx) =>
         makeTool({
-            description: "One collection customer: phone, bank account, note, since when, route position, daily amount, owes now, missed days, advance, paid this month, today's status, last and recent payments, recharge udharo.",
+            description: "One collection customer: phone, bank account, scheme no. (योजना), note, since when, route position, daily amount, owes now, missed days, advance, paid this month, today's status, last and recent payments, recharge udharo.",
             parameters: z.object({ name: z.string().describe("Customer name as in the customer list") }),
             execute: async ({ name }) => {
                 const { rows } = await collectionBook(ctx)
@@ -107,6 +107,7 @@ export const getCustomerDef: MunshiToolDef = {
                     name: r.c.name,
                     phone: r.c.phone ?? "not saved",
                     bank_account_no: r.c.bankAccountNo ?? "not saved",
+                    scheme_no: r.c.schemeNo ?? "not saved",
                     note: r.c.note,
                     other_names: r.c.aliases,
                     customer_since: bsLabel(r.c.startDate),

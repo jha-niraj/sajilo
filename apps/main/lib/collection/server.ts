@@ -1,6 +1,6 @@
 import "server-only"
 import { cache } from "react"
-import { db, and, eq, gte, lte, inArray, asc, sql } from "@repo/db"
+import { db, and, eq, ne, gte, lte, inArray, asc, sql } from "@repo/db"
 import { customer, collectionEntry, collectionDay, collectorSettings, holiday } from "@repo/db/schema"
 import { addAdDays, adDayOfWeek, diffAdDays } from "@repo/calendar"
 import { buildLedger } from "@/lib/money/ledger"
@@ -140,16 +140,23 @@ function toSnapshotEntry(e: typeof collectionEntry.$inferSelect): SnapshotEntry 
  */
 export async function getDaySnapshot(collectorId: string, date: string): Promise<DaySnapshot> {
     const [route, lastDates] = readRoute(collectorId)
-    const [settings, active, last, day] = await Promise.all([
+    const [settings, active, last, day, stopped] = await Promise.all([
         getSettings(collectorId),
         route,
         lastDates,
         db.query.collectionDay.findFirst({
             where: and(eq(collectionDay.collectorId, collectorId), eq(collectionDay.date, date)),
         }),
+        // Someone stopped later still paid on this day: without them the day's total disagrees with
+        // the book (Cash differences counts every entry of the day).
+        db
+            .select({ c: customer })
+            .from(customer)
+            .innerJoin(collectionEntry, and(eq(collectionEntry.customerId, customer.id), eq(collectionEntry.date, date)))
+            .where(and(eq(customer.collectorId, collectorId), eq(customer.isActive, false), ne(collectionEntry.status, "pending"))),
     ])
     await fillMissing(collectorId, date, settings, active, last)
-    const customers = active.filter((c) => c.startDate <= date)
+    const customers = [...active.filter((c) => c.startDate <= date), ...stopped.map((r) => r.c)].sort((x, y) => x.routeOrder - y.routeOrder)
 
     const ids = customers.map((c) => c.id)
     const entries = ids.length
@@ -191,6 +198,7 @@ export async function getDaySnapshot(collectorId: string, date: string): Promise
             name: c.name,
             phone: c.phone,
             bankAccountNo: c.bankAccountNo,
+            schemeNo: c.schemeNo,
             defaultAmount: c.defaultAmount,
             routeOrder: c.routeOrder,
             aliases: c.aliases,
@@ -284,13 +292,22 @@ export async function applyOps(collectorId: string, ops: MarkOp[]): Promise<Appl
     return result
 }
 
+/** Reopen keeps the count: fixing an entry and closing again must not lose it (its difference lives on in Cash differences). */
+export async function unlockDay(collectorId: string, date: string) {
+    await db
+        .update(collectionDay)
+        .set({ lockedAt: null, updatedAt: new Date() })
+        .where(and(eq(collectionDay.collectorId, collectorId), eq(collectionDay.date, date)))
+}
+
 export async function setDayLock(collectorId: string, date: string, countedCash: number | null, lock: boolean) {
     await db
         .insert(collectionDay)
         .values({ collectorId, date, countedCash, lockedAt: lock ? new Date() : null })
         .onConflictDoUpdate({
             target: [collectionDay.collectorId, collectionDay.date],
-            set: { countedCash, lockedAt: lock ? new Date() : null, updatedAt: new Date() },
+            // Closing without a count (Munshi, "close the day") keeps the count he already gave.
+            set: { countedCash: countedCash ?? sql`${collectionDay.countedCash}`, lockedAt: lock ? new Date() : null, updatedAt: new Date() },
         })
 }
 

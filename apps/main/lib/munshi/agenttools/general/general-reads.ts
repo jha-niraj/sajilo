@@ -7,7 +7,6 @@ import { adDayOfWeek, addAdDays, addBsMonths, adToBs, bsMonthRange, bsToAd, diff
 import { calculateLoan } from "@/lib/money/interest"
 import { getSettings } from "@/lib/collection/server"
 import { cashOnHand } from "@/lib/lending/server"
-import { fetchDeadline } from "@/actions/report.action"
 import { activeLoansNamed, bsArgToAd, bsDateArg } from "../resolve"
 import { collectionBook, dayLabel, entriesBetween, isOpen } from "../collection/book"
 import { rechargeBook } from "../recharge/recharge-reads"
@@ -64,13 +63,27 @@ export const getBankDeadlineDef: MunshiToolDef = {
     name: "getBankDeadline",
     capability: "when this month's collection must be deposited at the bank, days left, and the month's total so far",
     isWrite: false,
-    build: () =>
+    build: (ctx) =>
         makeTool({
             description: "The bank deposit deadline for the collection, how many days are left, and what has been collected this month so far.",
             parameters: z.object({}),
+            // Reads by ctx.collectorId, not the session: the report action needs the request's cookies,
+            // which a streamed chat turn may no longer have when the tool runs.
             execute: async () => {
-                const d = await fetchDeadline()
-                return { deadline: dayLabel(d.deadline), days_left: d.daysLeft, collected_this_month: d.monthTotal }
+                const b = adToBs(ctx.today)
+                const range = bsMonthRange(b.year, b.month)
+                const [s, inMonth] = await Promise.all([getSettings(ctx.collectorId), entriesBetween(ctx, range.start, range.end)])
+                const deadlineIn = (year: number, month: number) => {
+                    const days = bsMonthRange(year, month).days
+                    return bsToAd({ year, month, day: s.bankDeadlineDay ? Math.min(s.bankDeadlineDay, days) : days })
+                }
+                let deadline = deadlineIn(b.year, b.month)
+                if (deadline < ctx.today) deadline = b.month === 12 ? deadlineIn(b.year + 1, 1) : deadlineIn(b.year, b.month + 1)
+                return {
+                    deadline: dayLabel(deadline),
+                    days_left: diffAdDays(ctx.today, deadline),
+                    collected_this_month: inMonth.reduce((sum, e) => sum + e.amountReceived, 0),
+                }
             },
         }),
 }

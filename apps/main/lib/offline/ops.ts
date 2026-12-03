@@ -9,6 +9,7 @@ export type CustomerFields = {
     defaultAmount: number
     phone?: string | null
     bankAccountNo?: string | null
+    schemeNo?: string | null
     startDate?: string
     note?: string | null
 }
@@ -39,6 +40,8 @@ export type QueuedOp =
     | { kind: "customerActive"; opId: string; id: string; isActive: boolean }
     | { kind: "reorder"; opId: string; orderedIds: string[] }
     | { kind: "customerAlias"; opId: string; customerId: string; alias: string }
+    | { kind: "cashSettle"; opId: string; id: string; date: string; amount: number; how: "found" | "own_pocket" | "other"; note: string | null }
+    | { kind: "cashUnsettle"; opId: string; id: string; date: string }
     | RechargeOp
 
 /** Recharge (plan/phase-4-recharge.md). `id` is the entry's id, made on the phone; `at` is when he tapped. */
@@ -63,6 +66,7 @@ export type RechargeOp =
     | { kind: "rechargeRemove"; opId: string; id: string; date: string }
 
 export const RECHARGE_KINDS = ["rechargeSale", "rechargeBuy", "rechargeCount", "rechargePayback", "rechargeRemove"] as const
+export const CASH_KINDS = ["cashSettle", "cashUnsettle"] as const
 
 export type OpKind = NonNullable<QueuedOp["kind"]>
 
@@ -101,7 +105,7 @@ export function applyOpToSnapshot(snap: DaySnapshot, op: QueuedOp): DaySnapshot 
         }
         case "closeDay": {
             const o = op as Extract<QueuedOp, { kind: "closeDay" }>
-            return snap.date === o.date ? { ...snap, lockedAt: snap.lockedAt ?? new Date().toISOString(), countedCash: o.countedCash } : snap
+            return snap.date === o.date ? { ...snap, lockedAt: snap.lockedAt ?? new Date().toISOString(), countedCash: o.countedCash ?? snap.countedCash } : snap
         }
         case "reopenDay": {
             const o = op as Extract<QueuedOp, { kind: "reopenDay" }>
@@ -118,6 +122,7 @@ export function applyOpToSnapshot(snap: DaySnapshot, op: QueuedOp): DaySnapshot 
                     name: c.name,
                     phone: c.phone ?? null,
                     bankAccountNo: c.bankAccountNo ?? null,
+                    schemeNo: c.schemeNo ?? null,
                     defaultAmount: c.defaultAmount,
                     routeOrder: ++order,
                 }))
@@ -130,7 +135,7 @@ export function applyOpToSnapshot(snap: DaySnapshot, op: QueuedOp): DaySnapshot 
                 ...snap,
                 customers: snap.customers.map((c) =>
                     c.id === o.id
-                        ? { ...c, name: o.fields.name, defaultAmount: o.fields.defaultAmount, phone: o.fields.phone ?? null, bankAccountNo: o.fields.bankAccountNo ?? null }
+                        ? { ...c, name: o.fields.name, defaultAmount: o.fields.defaultAmount, phone: o.fields.phone ?? null, bankAccountNo: o.fields.bankAccountNo ?? null, schemeNo: o.fields.schemeNo ?? null }
                         : c,
                 ),
             }

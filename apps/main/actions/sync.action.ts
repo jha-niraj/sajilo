@@ -10,6 +10,7 @@ import { closeDay, reopenDay } from "./collection.action"
 import { addCustomerAlias, createCustomers, reorderCustomers, setCustomerActive, updateCustomer } from "./customer.action"
 import { addRepayment, createLoan } from "./loan.action"
 import { rechargeBuy, rechargeCount, rechargePayback, rechargeRemove, rechargeSale } from "./recharge.action"
+import { settleCashDifference, unsettleCashDifference } from "./cash-difference.action"
 
 /**
  * Applies what the phone saved while offline, strictly in the order it happened: a customer added
@@ -98,5 +99,9 @@ async function applyOne(op: QueuedOp) {
             return rechargePayback(op)
         case "rechargeRemove":
             return rechargeRemove(op)
+        case "cashSettle":
+            return settleCashDifference({ id: op.id, opId: op.opId, date: op.date, amount: op.amount, how: op.how, note: op.note })
+        case "cashUnsettle":
+            return unsettleCashDifference(op.id)
     }
 }

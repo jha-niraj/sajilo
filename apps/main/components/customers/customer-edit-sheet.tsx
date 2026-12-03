@@ -82,6 +82,7 @@ function toFields(input: CustomerInput): CustomerFields {
         defaultAmount: Number(input.defaultAmount),
         phone: input.phone || null,
         bankAccountNo: input.bankAccountNo || null,
+        schemeNo: input.schemeNo || null,
         startDate: input.startDate,
         note: input.note || null,
     }

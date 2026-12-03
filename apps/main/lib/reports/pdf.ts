@@ -53,6 +53,18 @@ export async function reportPdf(node: HTMLElement): Promise<Blob> {
     return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" })
 }
 
+/** One PDF page per node, each node already drawn A4-shaped (the bank form repeats its header per page). */
+export async function pagesPdf(nodes: HTMLElement[]): Promise<Blob> {
+    const [{ toJpeg }, { PDFDocument }] = await Promise.all([import("html-to-image"), import("pdf-lib")])
+    const pdf = await PDFDocument.create()
+    for (const node of nodes) {
+        const url = await toJpeg(node, { quality: 0.92, pixelRatio: 2, backgroundColor: "#ffffff", cacheBust: true })
+        const embedded = await pdf.embedJpg(url)
+        pdf.addPage([A4.w, A4.h]).drawImage(embedded, { x: 0, y: 0, width: A4.w, height: A4.h })
+    }
+    return new Blob([(await pdf.save()) as BlobPart], { type: "application/pdf" })
+}
+
 export function downloadBlob(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement("a")

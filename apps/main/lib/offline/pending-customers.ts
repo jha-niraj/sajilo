@@ -25,6 +25,7 @@ export function withPendingCustomers(list: CustomerRow[], ops: CustomerOp[], tod
                     name: c.name,
                     phone: c.phone ?? null,
                     bankAccountNo: c.bankAccountNo ?? null,
+                    schemeNo: c.schemeNo ?? null,
                     defaultAmount: c.defaultAmount,
                     routeOrder: ++order,
                     startDate: c.startDate ?? today,
@@ -36,7 +37,7 @@ export function withPendingCustomers(list: CustomerRow[], ops: CustomerOp[], tod
         } else if (op.kind === "editCustomer") {
             rows = rows.map((r) =>
                 r.id === op.id
-                    ? { ...r, name: op.fields.name, defaultAmount: op.fields.defaultAmount, phone: op.fields.phone ?? null, bankAccountNo: op.fields.bankAccountNo ?? null, note: op.fields.note ?? null, startDate: op.fields.startDate ?? r.startDate }
+                    ? { ...r, name: op.fields.name, defaultAmount: op.fields.defaultAmount, phone: op.fields.phone ?? null, bankAccountNo: op.fields.bankAccountNo ?? null, schemeNo: op.fields.schemeNo ?? null, note: op.fields.note ?? null, startDate: op.fields.startDate ?? r.startDate }
                     : r,
             )
             pendingIds.add(op.id)

@@ -12,6 +12,8 @@ export interface SettingsView {
     language: "ne" | "en" | "mai"
     workingDays: number[]
     bankDeadlineDay: number | null
+    branch: string
+    collectorCode: string
     reminderDaysBefore: number
     defaultRatePer100: number
     compoundingEnabled: boolean
@@ -33,6 +35,8 @@ export async function fetchSettings(): Promise<SettingsView> {
         language: s.language,
         workingDays: s.workingDays,
         bankDeadlineDay: s.bankDeadlineDay,
+        branch: s.branch ?? "",
+        collectorCode: s.collectorCode ?? "",
         reminderDaysBefore: s.reminderDaysBefore,
         defaultRatePer100: s.defaultRatePer100,
         compoundingEnabled: s.compoundingEnabled,
@@ -46,6 +50,8 @@ const settingsPatch = z
         language: z.enum(["ne", "en", "mai"]),
         workingDays: z.array(z.number().int().min(0).max(6)).max(7),
         bankDeadlineDay: z.number().int().min(1).max(32).nullable(),
+        branch: z.string().trim().max(80).transform((v) => v || null),
+        collectorCode: z.string().trim().max(40).transform((v) => v || null),
         reminderDaysBefore: z.number().int().min(0).max(15),
         defaultRatePer100: z.number().min(0).max(100),
         compoundingEnabled: z.boolean(),

@@ -1,18 +1,25 @@
 "use server"
 
-import { db, and, eq, desc, sql } from "@repo/db"
+import { db, and, eq, desc, sql, or, isNull, isNotNull, lt, inArray } from "@repo/db"
 import { scanJob, customer, loan } from "@repo/db/schema"
 import { submitDigitiseJob, checkJobStatus, fetchJobOutput, pickOutputText, sarvamHtmlToText } from "@repo/sarvamai"
-import { isR2Configured, putObject, generateKey, deleteFile } from "@repo/storage"
+import { isR2Configured, putObject, generateKey, deleteFile, getObjectBytes } from "@repo/storage"
 import { actionCollectorId } from "@/lib/session"
 import { nepalToday } from "@/lib/today"
-import { structureScan, type ScanKind, type ScanResult } from "@/lib/scan/structure"
+import { normalizeResult, structureScan, type ScanKind, type ScanPhoto, type ScanResult } from "@/lib/scan/structure"
+import type { ScanField } from "@/lib/scan/checks"
 import { applyOps, fillEntries } from "@/lib/collection/server"
 import { findOrCreateBorrower } from "@/lib/lending/server"
 import { createCustomers } from "./customer.action"
 
 const MAX_BYTES = 10 * 1024 * 1024
 const KINDS: ScanKind[] = ["customers", "collections", "loans"]
+// While a page is being structured, `error` holds "claim:<ms>": the poll that set it is the only one calling the model.
+const CLAIM = "claim:"
+// Longer than the reader's own timeout, so a claim is only taken over once its poll has surely given up.
+const CLAIM_STALE_MS = 200_000
+// Anthropic refuses images over 5 MB; a bigger photo goes the text-only way.
+const MAX_PHOTO_BYTES = 3_700_000
 
 /** One row on the review screen, as he edits it (kept in `scan_job.draft`). */
 export interface ScanDraftRow {
@@ -25,6 +32,12 @@ export interface ScanDraftRow {
     rate: string
     customerId: string
     low: boolean
+    /** Drafts saved before scheme no. and doubts existed lack these. */
+    scheme?: string
+    doubt?: ScanField[]
+    note?: string
+    /** He looked at this row against the photo and said it is right. */
+    ok?: boolean
 }
 
 export type ScanState =
@@ -79,12 +92,12 @@ export async function pollScan(id: string): Promise<ScanState> {
     if (!job) return { id, kind: "customers", status: "failed", error: "not_found", hasPhoto: false, isPdf: false }
     const base = { id, kind: job.kind, hasPhoto: Boolean(job.r2Key), isPdf: job.imageMime === "application/pdf" }
     const draft = (job.draft as ScanDraftRow[] | null) ?? null
-    if (job.status === "review") return { ...base, status: "review", result: job.result as ScanResult, rawText: job.rawText ?? "", draft }
+    if (job.status === "review") return { ...base, status: "review", result: normalizeResult(job.result, job.kind), rawText: job.rawText ?? "", draft }
     if (job.status === "applied")
         return {
             ...base,
             status: "applied",
-            result: job.result as ScanResult,
+            result: normalizeResult(job.result, job.kind),
             rawText: job.rawText ?? "",
             draft,
             appliedAt: job.appliedAt?.toISOString() ?? null,
@@ -102,16 +115,59 @@ export async function pollScan(id: string): Promise<ScanState> {
             if (st.failed) throw new Error(`sarvam ${st.state}`)
             const files = await fetchJobOutput(job.sarvamJobId!, apiKey, "md")
             text = pickOutputText(files, "md") || sarvamHtmlToText(pickOutputText(files, "html"))
-            await db.update(scanJob).set({ rawText: text, status: "structuring" }).where(eq(scanJob.id, id))
+            await db.update(scanJob).set({ rawText: text, status: "structuring", error: null }).where(and(eq(scanJob.id, id), eq(scanJob.status, "reading")))
         }
-        const result = await structureScan(job.kind, text, nepalToday(), collectorId, id)
-        await db.update(scanJob).set({ result, status: "review" }).where(eq(scanJob.id, id))
+        // Polls overlap while the model reads (a minute or more); only the one that claims the page calls it.
+        const now = Date.now()
+        const [claimed] = await db
+            .update(scanJob)
+            .set({ error: `${CLAIM}${now}` })
+            .where(
+                and(
+                    eq(scanJob.id, id),
+                    inArray(scanJob.status, ["reading", "structuring"]),
+                    or(isNull(scanJob.error), lt(scanJob.error, `${CLAIM}${now - CLAIM_STALE_MS}`)),
+                ),
+            )
+            .returning({ id: scanJob.id })
+        if (!claimed) return { ...base, status: "structuring" }
+        const photo = await loadPhoto(job.r2Key, job.imageMime)
+        const result = await structureScan(job.kind, text, nepalToday(), collectorId, id, photo)
+        await db
+            .update(scanJob)
+            .set({ result, status: "review", draft: null, error: null })
+            .where(and(eq(scanJob.id, id), eq(scanJob.error, `${CLAIM}${now}`)))
         return { ...base, status: "review", result, rawText: text, draft: null }
     } catch (e) {
         const error = e instanceof Error ? e.message : String(e)
         await db.update(scanJob).set({ status: "failed", error }).where(eq(scanJob.id, id))
         return { ...base, status: "failed", error }
     }
+}
+
+/** The page's photo for the model to read, when it is kept in R2 and a model that reads photos is set up. */
+async function loadPhoto(r2Key: string | null, mime: string | null): Promise<ScanPhoto | null> {
+    if (!r2Key || !isR2Configured() || !process.env.ANTHROPIC_API_KEY) return null
+    try {
+        const { bytes, contentType } = await getObjectBytes(r2Key)
+        const type = mime || contentType || "image/jpeg"
+        if (type !== "application/pdf" && bytes.byteLength > MAX_PHOTO_BYTES) return null
+        return { bytes, mime: type }
+    } catch (e) {
+        console.error("[scan] could not read photo from R2", e)
+        return null
+    }
+}
+
+/** Reads a page again from its kept photo and text (a better reader, or a bad first read). Replaces his edits: the screen asks first. */
+export async function rereadScan(id: string): Promise<{ ok: boolean }> {
+    const collectorId = await actionCollectorId()
+    const done = await db
+        .update(scanJob)
+        .set({ status: "structuring", error: null })
+        .where(and(eq(scanJob.id, id), eq(scanJob.collectorId, collectorId), inArray(scanJob.status, ["review", "failed"]), isNotNull(scanJob.rawText)))
+        .returning({ id: scanJob.id })
+    return { ok: done.length > 0 }
 }
 
 /** His edits on the review screen. Only while the page is still waiting to be saved. */
@@ -128,6 +184,10 @@ export async function saveScanDraft(id: string, rows: ScanDraftRow[]): Promise<{
         rate: clip(r.rate, 10),
         customerId: clip(r.customerId, 60),
         low: Boolean(r.low),
+        scheme: clip(r.scheme, 20),
+        doubt: (Array.isArray(r.doubt) ? r.doubt : []).slice(0, 8).map((d) => clip(d, 10) as ScanField),
+        note: clip(r.note, 200),
+        ok: Boolean(r.ok),
     }))
     const done = await db
         .update(scanJob)
@@ -153,6 +213,9 @@ export interface ApplyCustomersRow {
     dailyAmount: number
     phone?: string | null
     accountNo?: string | null
+    schemeNo?: string | null
+    /** AD date the account was opened (from the BS date on the page) */
+    startDate?: string | null
 }
 export interface ApplyCollectionsRow {
     customerId: string
@@ -190,7 +253,14 @@ export async function applyScan(
             const res = await createCustomers(
                 payload.rows
                     .filter((r) => r.name.trim() && r.dailyAmount > 0)
-                    .map((r) => ({ name: r.name, defaultAmount: r.dailyAmount, phone: r.phone, bankAccountNo: r.accountNo, startDate: today })),
+                    .map((r) => ({
+                        name: r.name,
+                        defaultAmount: r.dailyAmount,
+                        phone: r.phone,
+                        bankAccountNo: r.accountNo,
+                        schemeNo: r.schemeNo,
+                        startDate: r.startDate && /^\d{4}-\d{2}-\d{2}$/.test(r.startDate) && r.startDate <= today ? r.startDate : today,
+                    })),
             )
             count = res.count
         } else if (payload.kind === "collections") {

@@ -1,11 +1,11 @@
 "use client";
 
-import { DotmSquare11 } from "./dotm-square-11";
+import { Spinner } from "./spinner";
 
 interface LoaderProps {
     /** Visual size in px (default 32) */
     size?: number;
-    /** Dot size in px (default 4) */
+    /** Ignored: left from the dot-matrix loader so older call sites still compile */
     dotSize?: number;
     /** Optional wrapper className */
     className?: string;
@@ -17,16 +17,16 @@ interface LoaderProps {
 export function PageLoader({ label = "Loading" }: { label?: string }) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-white dark:bg-neutral-950">
-            <DotmSquare11 size={36} dotSize={5} speed={1.25} ariaLabel={label} />
+            <Spinner size={32} label={label} className="text-neutral-500" />
         </div>
     );
 }
 
 /** Inline / inline-flex loader for buttons, cards, etc. */
-export function Loader({ size = 32, dotSize = 4, className, label = "Loading" }: LoaderProps) {
+export function Loader({ size = 32, className, label = "Loading" }: LoaderProps) {
     return (
-        <span className={className} aria-label={label}>
-            <DotmSquare11 size={size} dotSize={dotSize} speed={1.25} />
+        <span className={className ? `inline-flex ${className}` : "inline-flex"}>
+            <Spinner size={size} label={label} />
         </span>
     );
 }
@@ -35,12 +35,11 @@ export function Loader({ size = 32, dotSize = 4, className, label = "Loading" }:
 export function SectionLoader({ label = "Loading" }: { label?: string }) {
     return (
         <div className="flex h-40 w-full items-center justify-center">
-            <DotmSquare11 size={32} dotSize={4} speed={1.25} ariaLabel={label} />
+            <Spinner size={28} label={label} className="text-neutral-500" />
         </div>
     );
 }
 
-/** Kept for apps written against the earlier loader API (admin app). */
 export function InlineLoader({ size = 24, className }: { size?: number; className?: string }) {
-    return <Loader size={size} dotSize={Math.max(2, Math.round(size / 8))} className={className} />;
+    return <Loader size={size} className={className} />;
 }

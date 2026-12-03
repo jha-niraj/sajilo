@@ -1,7 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { ArrowDownUp, CalendarCheck, CalendarOff, Check, CircleAlert, HandCoins, ListChecks, Lock, LockOpen, Smartphone, Undo2, UserPen, UserPlus, UserRoundX, Wallet, X } from "lucide-react"
+import { ArrowDownUp, CalendarCheck, CalendarOff, Check, CircleAlert, HandCoins, ListChecks, Lock, Scale, LockOpen, Smartphone, Undo2, UserPen, UserPlus, UserRoundX, Wallet, X } from "lucide-react"
 import { cn } from "@repo/ui/lib/utils"
 import { useI18n } from "@/lib/i18n"
 import type { Proposal } from "@/lib/munshi/types"
@@ -26,6 +26,7 @@ const ICON: Record<Proposal["kind"], typeof Wallet> = {
     recharge_count: Smartphone,
     recharge_payback: Smartphone,
     recharge_undo: Undo2,
+    settle_cash: Scale,
 }
 
 export function ProposalCard({

@@ -6,7 +6,7 @@ import { signIn, useSession } from "@repo/auth/client"
 import { toast } from "@repo/ui/components/ui/sonner"
 import { Mail, Lock, Eye, EyeOff, ArrowRight } from "lucide-react"
 import { PageLoader } from "@repo/ui/components/ui/loader"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { motion } from "framer-motion"
 import { Label } from "@repo/ui/components/ui/label"
 import { Input } from "@repo/ui/components/ui/input"
@@ -190,7 +190,7 @@ function AdminLandingContent() {
                                 className="cursor-pointer w-full py-3 px-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-semibold rounded-lg hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                             >
                                 {isLoading ? (
-                                    <><DotmSquare11 size={16} dotSize={2} speed={1.5} /> Signing in...</>
+                                    <><Spinner size={16} /> Signing in...</>
                                 ) : "Sign In"}
                             </button>
                         </form>

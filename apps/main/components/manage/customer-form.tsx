@@ -24,6 +24,7 @@ export function CustomerForm({
     const [amount, setAmount] = useState(initial ? String(initial.defaultAmount) : "")
     const [phone, setPhone] = useState(initial?.phone ?? "")
     const [account, setAccount] = useState(initial?.bankAccountNo ?? "")
+    const [scheme, setScheme] = useState(initial?.schemeNo ?? "")
     const [startDate, setStartDate] = useState(initial?.startDate ?? today)
 
     const valid = name.trim().length > 0 && Number(amount) > 0
@@ -39,6 +40,7 @@ export function CustomerForm({
                     defaultAmount: Number(amount),
                     phone: phone.trim() || null,
                     bankAccountNo: account.trim() || null,
+                    schemeNo: scheme.trim() || null,
                     startDate,
                 })
             }}
@@ -57,12 +59,15 @@ export function CustomerForm({
                     />
                 </div>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-                <Field label={`${t("phone")} (${t("optional")})`}>
-                    <input inputMode="tel" value={phone} onChange={(e) => setPhone(toAsciiDigits(e.target.value))} className={inputCls} />
-                </Field>
+            <Field label={`${t("phone")} (${t("optional")})`}>
+                <input inputMode="tel" value={phone} onChange={(e) => setPhone(toAsciiDigits(e.target.value))} className={inputCls} />
+            </Field>
+            <div className="grid grid-cols-[1fr_7.5rem] gap-3">
                 <Field label={`${t("bankAccount")} (${t("optional")})`}>
-                    <input value={account} onChange={(e) => setAccount(e.target.value)} className={inputCls} />
+                    <input inputMode="numeric" value={account} onChange={(e) => setAccount(toAsciiDigits(e.target.value))} className={inputCls} />
+                </Field>
+                <Field label={t("schemeNo")}>
+                    <input inputMode="numeric" value={scheme} onChange={(e) => setScheme(toAsciiDigits(e.target.value).slice(0, 20))} className={inputCls} />
                 </Field>
             </div>
             <Field label={t("startDate")}>

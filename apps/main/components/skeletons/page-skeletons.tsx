@@ -3,6 +3,7 @@
 import { Skeleton } from "@repo/ui/components/ui/skeleton"
 import { cn } from "@repo/ui/lib/utils"
 import { PageTop } from "@/components/shell/page-top"
+import { SyncPill } from "@/components/shell/sync-pill"
 import { useI18n } from "@/lib/i18n"
 
 /**
@@ -17,20 +18,42 @@ function Block({ className, delay }: { className?: string; delay?: number }) {
 }
 
 /** The dark summary card several pages open with (Today, Month, Loans, Cash). */
-function InkCard({ className, tiles }: { className?: string; tiles?: boolean }) {
+function InkCard({
+    className,
+    tiles,
+    finish,
+    sub,
+    buttons,
+    bar,
+}: {
+    className?: string
+    tiles?: boolean
+    finish?: boolean
+    sub?: boolean
+    buttons?: boolean
+    bar?: boolean
+}) {
     return (
         <div className={cn("rounded-[22px] bg-ink p-4", className)}>
             <Skeleton className="h-4 w-24 rounded-md bg-paper/15" />
             <Skeleton className="mt-2 h-8 w-40 rounded-lg bg-paper/15" delay={0.05} />
-            {tiles ? (
+            {sub && <Skeleton className="mt-2 h-4 w-56 max-w-full rounded-md bg-paper/15" delay={0.08} />}
+            {buttons ? (
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                    {[0, 1, 2].map((i) => (
+                        <Skeleton key={i} className="h-11 rounded-2xl bg-paper/10" delay={0.1 + i * 0.05} />
+                    ))}
+                </div>
+            ) : tiles ? (
                 <div className="mt-4 grid grid-cols-3 gap-2">
                     {[0, 1, 2].map((i) => (
                         <Skeleton key={i} className="h-14 rounded-xl bg-paper/10" delay={0.1 + i * 0.05} />
                     ))}
                 </div>
-            ) : (
+            ) : bar ? (
                 <Skeleton className="mt-4 h-2 w-full rounded-full bg-paper/15" delay={0.1} />
-            )}
+            ) : null}
+            {finish && <Skeleton className="mt-3 h-12 w-full rounded-2xl bg-paper/10" delay={0.15} />}
         </div>
     )
 }
@@ -45,6 +68,24 @@ function Rows({ count, className }: { count: number; className?: string }) {
     )
 }
 
+/** One card holding a divided list (ProgressiveList, Month's per-customer rows). */
+function ListCard({ rows, rowClass = "h-[60px]" }: { rows: number; rowClass?: string }) {
+    return (
+        <div className="divide-y divide-line rounded-[22px] bg-card ring-1 ring-line">
+            {Array.from({ length: rows }, (_, i) => (
+                <div key={i} className={cn("flex items-center gap-3 px-4", rowClass)}>
+                    <Skeleton className="h-4 w-6 rounded-md bg-paper-2" delay={i * 0.04} />
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                        <Skeleton className="h-4 w-2/5 rounded-md bg-paper-2" delay={i * 0.04} />
+                        <Skeleton className="h-3 w-1/4 rounded-md bg-paper-2" delay={i * 0.04} />
+                    </div>
+                    <Skeleton className="h-4 w-16 rounded-md bg-paper-2" delay={i * 0.04} />
+                </div>
+            ))}
+        </div>
+    )
+}
+
 const Body = ({ children }: { children: React.ReactNode }) => <div className="space-y-4 px-4 pt-4">{children}</div>
 const Line = ({ className }: { className?: string }) => <Skeleton className={cn("h-4 rounded-md bg-paper-2", className)} />
 
@@ -54,7 +95,10 @@ export function TodaySkeleton() {
         <>
             <PageTop title={t("todayTitle")} subtitle={<Line className="mt-1.5 w-36" />} />
             <div className="px-4 pb-4 pt-3">
-                <InkCard />
+                <InkCard bar finish />
+            </div>
+            <div className="px-4 pb-3">
+                <Block className="h-12 rounded-2xl" />
             </div>
             <div className="px-4 pt-1.5">
                 <Rows count={6} />
@@ -83,10 +127,22 @@ export function MonthSkeleton() {
         <>
             <PageTop title={t("monthTitle")} />
             <Body>
-                <Block className="h-11 rounded-2xl" />
-                <InkCard tiles />
-                <Block className="h-11 rounded-2xl" delay={0.05} />
-                <Rows count={5} className="h-14 rounded-2xl" />
+                <div className="flex items-center gap-2">
+                    <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                    <Block className="h-11 flex-1 rounded-2xl" />
+                    <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                </div>
+                <div className="rounded-[24px] bg-ink p-4">
+                    <Skeleton className="h-4 w-32 rounded-md bg-paper/15" />
+                    <Skeleton className="mt-2 h-7 w-40 rounded-lg bg-paper/15" delay={0.05} />
+                    <div className="mt-4 grid grid-cols-3 gap-2">
+                        {[0, 1, 2].map((i) => (
+                            <Skeleton key={i} className="h-11 rounded-2xl bg-paper/10" delay={0.1 + i * 0.05} />
+                        ))}
+                    </div>
+                </div>
+                <Block className="h-12 rounded-2xl" delay={0.05} />
+                <ListCard rows={6} />
             </Body>
         </>
     )
@@ -98,14 +154,9 @@ export function LoansSkeleton() {
         <>
             <PageTop title={t("loansTitle")} backHref="/more" />
             <Body>
-                <InkCard tiles />
-                <div className="grid grid-cols-3 gap-2.5">
-                    {[0, 1, 2].map((i) => (
-                        <Block key={i} className="h-[84px] rounded-2xl" delay={i * 0.05} />
-                    ))}
-                </div>
-                <Block className="h-11 rounded-2xl" />
-                <Rows count={3} className="h-24" />
+                <InkCard sub buttons />
+                <Block className="h-[52px] rounded-2xl" />
+                <Rows count={4} className="h-[104px]" />
             </Body>
         </>
     )
@@ -117,8 +168,9 @@ export function NewLoanSkeleton() {
         <>
             <PageTop title={t("newLoan")} backHref="/loans" />
             <Body>
-                <Block className="h-[420px] rounded-[24px]" />
-                <Block className="h-14 rounded-2xl" delay={0.05} />
+                <Block className="h-[106px] rounded-[24px]" />
+                <Block className="h-[400px] rounded-[24px]" delay={0.05} />
+                <Block className="h-12 rounded-2xl" delay={0.1} />
             </Body>
         </>
     )
@@ -130,8 +182,7 @@ export function CalculatorSkeleton() {
         <>
             <PageTop title={t("calculator")} backHref="/loans" />
             <Body>
-                <Block className="h-72 rounded-[24px]" />
-                <Block className="h-48 rounded-[24px]" delay={0.05} />
+                <Block className="h-[380px] rounded-[24px]" />
             </Body>
         </>
     )
@@ -142,9 +193,22 @@ export function LoanDetailSkeleton() {
         <>
             <PageTop title={<Skeleton className="h-6 w-40 rounded-md bg-paper-2" />} subtitle={<Line className="mt-1 w-52" />} backHref="/loans" />
             <Body>
-                <InkCard />
-                <Block className="h-14 rounded-2xl" delay={0.05} />
+                <Block className="h-[232px]" />
+                <Block className="h-48 rounded-[24px] bg-saffron-soft" delay={0.05} />
                 <Block className="h-64 rounded-[24px]" delay={0.1} />
+            </Body>
+        </>
+    )
+}
+
+export function CashDifferencesSkeleton() {
+    const { t } = useI18n()
+    return (
+        <>
+            <PageTop title={t("cashDiffTitle")} backHref="/more" />
+            <Body>
+                <InkCard />
+                <ListCard rows={5} rowClass="h-[64px]" />
             </Body>
         </>
     )
@@ -157,7 +221,8 @@ export function CashSkeleton() {
             <PageTop title={t("cashOnHand")} subtitle={<Line className="mt-1 w-28" />} backHref="/loans" />
             <Body>
                 <InkCard />
-                <Block className="h-64 rounded-[24px]" delay={0.05} />
+                <Block className="h-44 rounded-[24px]" delay={0.05} />
+                <Block className="h-[88px] rounded-[24px] bg-saffron-soft" delay={0.1} />
             </Body>
         </>
     )
@@ -166,14 +231,24 @@ export function CashSkeleton() {
 export function CustomerSkeleton() {
     return (
         <>
-            <PageTop title={<Skeleton className="h-6 w-40 rounded-md bg-paper-2" />} subtitle={<Line className="mt-1 w-24" />} backHref="/manage" />
+            <PageTop
+                title={<Skeleton className="h-6 w-36 rounded-md bg-paper-2" />}
+                subtitle={<Line className="mt-1 w-24" />}
+                backHref="/manage"
+                right={<Skeleton className="h-10 w-[76px] rounded-full bg-paper-2" />}
+            />
             <Body>
                 <div className="grid grid-cols-2 gap-2.5">
-                    <Block className="h-[84px] rounded-2xl" />
-                    <Block className="h-[84px] rounded-2xl" delay={0.05} />
+                    <Block className="h-[86px]" />
+                    <Block className="h-[86px]" delay={0.05} />
                 </div>
-                <Block className="h-11 rounded-2xl" delay={0.1} />
-                <Block className="h-80 rounded-[24px]" delay={0.15} />
+                <div className="flex items-center gap-2">
+                    <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                    <Block className="h-11 flex-1 rounded-2xl" delay={0.1} />
+                    <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                </div>
+                <Block className="h-[310px] rounded-[24px]" delay={0.15} />
+                <Block className="h-[104px]" delay={0.2} />
             </Body>
         </>
     )
@@ -204,7 +279,7 @@ export function MoreSkeleton() {
             <PageTop title={t("navMore")} />
             <Body>
                 <Block className="h-[88px] rounded-[24px]" />
-                <Block className="h-[340px] rounded-[24px]" delay={0.05} />
+                <Block className="h-[510px] rounded-[24px]" delay={0.05} />
             </Body>
         </>
     )
@@ -234,8 +309,8 @@ export function SettingsSkeleton() {
         <>
             <PageTop title={t("settingsTitle")} backHref="/more" />
             <Body>
-                {[0, 1, 2, 3].map((i) => (
-                    <Block key={i} className="h-28 rounded-[24px]" delay={i * 0.05} />
+                {["h-28", "h-[114px]", "h-[170px]", "h-[170px]", "h-[300px]"].map((h, i) => (
+                    <Block key={i} className={cn(h, "rounded-[24px]")} delay={i * 0.05} />
                 ))}
             </Body>
         </>
@@ -246,14 +321,33 @@ export function RechargeSkeleton() {
     const { t } = useI18n()
     return (
         <>
-            <PageTop title={t("rcTitle")} subtitle={<Line className="mt-1.5 w-36" />} />
-            <div className="space-y-4 px-4 pt-3">
-                <div className="grid grid-cols-2 gap-2">
-                    <Block className="h-12 rounded-2xl" />
-                    <Block className="h-12 rounded-2xl" delay={0.05} />
+            <header className="sticky top-[var(--offline-bar,0px)] z-30 bg-paper/95 px-4 pb-2.5 pt-safe">
+                <div className="flex h-12 items-center gap-1 pt-1">
+                    <h1 className="min-w-0 truncate text-[21px] font-semibold leading-tight tracking-[-0.01em] text-ink">{t("rcTitle")}</h1>
+                    <SyncPill />
+                    <Skeleton className="ml-auto h-6 w-28 rounded-full bg-paper-2" />
                 </div>
-                <Block className="h-12 rounded-2xl" delay={0.1} />
-                <InkCard tiles />
+                <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-11 w-[156px] rounded-full bg-paper-2" />
+                    <Skeleton className="h-11 w-[150px] rounded-full bg-paper-2" delay={0.05} />
+                </div>
+            </header>
+            <div className="space-y-4 px-4 pt-2">
+                <div className="rounded-[22px] bg-ink p-4">
+                    <Skeleton className="h-4 w-28 rounded-md bg-paper/15" />
+                    <Skeleton className="mt-2 h-8 w-44 rounded-lg bg-paper/15" delay={0.05} />
+                    <div className="mt-3 grid grid-cols-3 gap-2">
+                        {[0, 1, 2].map((i) => (
+                            <Skeleton key={i} className="h-[58px] rounded-xl bg-paper/10" delay={0.1 + i * 0.05} />
+                        ))}
+                    </div>
+                    <div className="mt-3 flex gap-1.5">
+                        {[0, 1, 2].map((i) => (
+                            <Skeleton key={i} className="h-[26px] w-24 rounded-full bg-paper/10" delay={0.15} />
+                        ))}
+                    </div>
+                </div>
+                <Line className="w-32" />
                 <div className="grid grid-cols-4 gap-2">
                     {Array.from({ length: 9 }, (_, i) => (
                         <Block key={i} className={cn("h-14 rounded-2xl", i === 8 && "col-span-4")} delay={0.05 * (i % 4)} />
@@ -264,6 +358,7 @@ export function RechargeSkeleton() {
                         <Block key={i} className="h-16 rounded-2xl" delay={i * 0.05} />
                     ))}
                 </div>
+                <Block className="h-40" delay={0.1} />
             </div>
         </>
     )
@@ -285,12 +380,28 @@ export function RechargeReportSkeleton() {
     const { t } = useI18n()
     return (
         <>
-            <PageTop title={t("rcReportTitle")} backHref="/reports" subtitle={<Line className="mt-1.5 w-32" />} />
-            <Body>
-                <Block className="h-12 rounded-2xl" />
-                <InkCard tiles />
-                <Rows count={3} />
-            </Body>
+            <PageTop title={t("rcReportTitle")} backHref="/reports" />
+            <div className="space-y-4 px-4 pt-3">
+                <div className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                        <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                        <Block className="h-11 flex-1 rounded-2xl" />
+                        <Block className="h-11 w-11 shrink-0 rounded-2xl" />
+                    </div>
+                    <Line className="mx-auto h-[19px] w-40" />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                    {[0, 1, 2].map((i) => (
+                        <Block key={i} className={cn("h-16 rounded-2xl", i === 2 && "bg-ink/80")} delay={i * 0.05} />
+                    ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                    {Array.from({ length: 8 }, (_, i) => (
+                        <Block key={i} className="h-[66px] rounded-2xl" delay={0.05 * (i % 4)} />
+                    ))}
+                </div>
+                <Block className="h-48" delay={0.1} />
+            </div>
         </>
     )
 }
@@ -332,6 +443,7 @@ export function skeletonFor(path: string): React.ComponentType {
     if (p === "/loans/calculator") return CalculatorSkeleton
     if (p.startsWith("/loans/")) return LoanDetailSkeleton
     if (p.startsWith("/loans")) return LoansSkeleton
+    if (p.startsWith("/cash-differences")) return CashDifferencesSkeleton
     if (p.startsWith("/cash")) return CashSkeleton
     if (p.startsWith("/customers/")) return CustomerSkeleton
     if (p.startsWith("/manage")) return ManageSkeleton

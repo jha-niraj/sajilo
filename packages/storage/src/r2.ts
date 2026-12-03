@@ -97,3 +97,11 @@ export async function putObject(key: string, body: Uint8Array, contentType: stri
         }),
     )
 }
+
+/** Server-side read of a private object's bytes (e.g. a scanned photo handed to a model). */
+export async function getObjectBytes(key: string): Promise<{ bytes: Uint8Array; contentType: string | null }> {
+    const client = getR2Client()
+    const res = await client.send(new GetObjectCommand({ Bucket: process.env.R2_BUCKET_NAME, Key: key }))
+    if (!res.Body) throw new Error(`R2 object ${key} has no body`)
+    return { bytes: await res.Body.transformToByteArray(), contentType: res.ContentType ?? null }
+}

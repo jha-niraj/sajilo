@@ -3,6 +3,7 @@ import { findCustomersDef, getCustomerDef, getRouteDef, getTodayStatusDef } from
 import { getCustomerHistoryDef, getDayDef, getDuesDef, getMonthTotalDef, getRecentDaysDef } from "./collection/collection-history"
 import { addCustomerDef, closeDayDef, markPaymentDef, markRemainingDef, reopenDayDef } from "./collection/collection-writes"
 import { moveCustomerDef, setCustomerActiveDef, updateCustomerDef } from "./collection/customer-writes"
+import { getCashDifferencesDef, settleCashDifferenceDef } from "./collection/cash-differences"
 import { calculateInterestDef, convertDateDef, getBankDeadlineDef, getSettingsDef, getSummaryDef } from "./general/general-reads"
 import { addHolidayDef, removeHolidayDef } from "./general/general-writes"
 import { getCashInHandDef, getLoanDef, getLoansDef } from "./lending/lending-reads"
@@ -32,6 +33,8 @@ export const MUNSHI_TOOLS: MunshiToolDef[] = [
     updateCustomerDef,
     moveCustomerDef,
     setCustomerActiveDef,
+    getCashDifferencesDef,
+    settleCashDifferenceDef,
     // general
     getSummaryDef,
     getBankDeadlineDef,

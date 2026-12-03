@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { Download, Printer, Share2 } from "lucide-react"
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { cn } from "@repo/ui/lib/utils"
 import { bsMonthName, bsMonthRange, formatBs, adToBs, type BsDate } from "@repo/calendar"
 import { PageTop } from "@/components/shell/page-top"
@@ -339,7 +339,7 @@ function ActionButton({ icon: Icon, label, onClick, busy, primary }: { icon: typ
                 primary ? "bg-ink text-paper active:opacity-90" : "bg-card text-ink ring-1 ring-line active:bg-paper-2",
             )}
         >
-            {busy ? <DotmSquare11 size={18} dotSize={2} speed={1.5} /> : <Icon className="h-5 w-5" />}
+            {busy ? <Spinner size={18} /> : <Icon className="h-5 w-5" />}
             {label}
         </button>
     )

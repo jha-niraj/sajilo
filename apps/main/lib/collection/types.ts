@@ -7,6 +7,8 @@ export interface SnapshotCustomer {
     name: string
     phone: string | null
     bankAccountNo: string | null
+    /** missing on snapshots saved before the scheme no. */
+    schemeNo?: string | null
     defaultAmount: number
     routeOrder: number
     /** other ways he says the name (voice); missing on snapshots saved before aliases */

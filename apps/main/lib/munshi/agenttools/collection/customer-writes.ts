@@ -9,7 +9,7 @@ import type { MunshiWriteDef } from "../types"
 export const updateCustomerDef: MunshiWriteDef = {
     name: "updateCustomer",
     kind: "update_customer",
-    capability: "change a customer's details: daily amount, name, phone, bank account number or note",
+    capability: "change a customer's details: daily amount, name, phone, bank account number, scheme no. (योजना) or note",
     isWrite: true,
     commit: async (p) => {
         await updateCustomer(String(p.id), {
@@ -17,6 +17,7 @@ export const updateCustomerDef: MunshiWriteDef = {
             defaultAmount: Number(p.dailyAmount),
             phone: (p.phone as string | null) ?? null,
             bankAccountNo: (p.bankAccountNo as string | null) ?? null,
+            schemeNo: (p.schemeNo as string | null) ?? null,
             note: (p.note as string | null) ?? null,
         })
         return { ok: true, message: "updated" }
@@ -25,17 +26,18 @@ export const updateCustomerDef: MunshiWriteDef = {
         makeTool({
             description:
                 "WRITE ACTION. Change one customer. Only pass what changes. A new daily amount applies from today on (past days keep their old amount). " +
-                "Use empty string to remove a phone, account or note. Step 1: confirm=false. Step 2: after yes, confirm=true with the same arguments.",
+                "schemeNo = the bank's scheme number (योजना) of the account. Use empty string to remove a phone, account, scheme no. or note. Step 1: confirm=false. Step 2: after yes, confirm=true with the same arguments.",
             parameters: z.object({
                 name: z.string().describe("current name as in the list"),
                 newName: z.string().optional(),
                 dailyAmount: z.number().optional(),
                 phone: z.string().optional(),
                 bankAccountNo: z.string().optional(),
+                schemeNo: z.string().optional(),
                 note: z.string().optional(),
                 confirm: z.boolean().optional(),
             }),
-            execute: async ({ name, newName, dailyAmount, phone, bankAccountNo, note, confirm }) => {
+            execute: async ({ name, newName, dailyAmount, phone, bankAccountNo, schemeNo, note, confirm }) => {
                 const m = matchName(await activeCustomers(ctx), name)
                 if (!m.hit) return notFound(m.candidates)
                 const c = m.hit
@@ -45,6 +47,7 @@ export const updateCustomerDef: MunshiWriteDef = {
                     dailyAmount: dailyAmount ? Math.round(dailyAmount) : c.defaultAmount,
                     phone: phone === undefined ? c.phone : phone.trim() || null,
                     bankAccountNo: bankAccountNo === undefined ? c.bankAccountNo : bankAccountNo.trim() || null,
+                    schemeNo: schemeNo === undefined ? c.schemeNo : schemeNo.trim() || null,
                     note: note === undefined ? c.note : note.trim() || null,
                 }
                 if (!(next.dailyAmount > 0)) return { error: "the daily amount must be above zero" }
@@ -54,6 +57,7 @@ export const updateCustomerDef: MunshiWriteDef = {
                 if (next.dailyAmount !== c.defaultAmount) changes.push(tr(ctx.lang, `Daily: ${w.rs(c.defaultAmount)} → ${w.rs(next.dailyAmount)}`, `दैनिक: ${w.rs(c.defaultAmount)} → ${w.rs(next.dailyAmount)}`))
                 if (next.phone !== c.phone) changes.push(tr(ctx.lang, `Phone: ${next.phone ?? "removed"}`, `फोन: ${next.phone ?? "हटाउने"}`))
                 if (next.bankAccountNo !== c.bankAccountNo) changes.push(tr(ctx.lang, `Account: ${next.bankAccountNo ?? "removed"}`, `खाता: ${next.bankAccountNo ?? "हटाउने"}`))
+                if (next.schemeNo !== c.schemeNo) changes.push(tr(ctx.lang, `Scheme no.: ${next.schemeNo ?? "removed"}`, `योजना: ${next.schemeNo ?? "हटाउने"}`))
                 if (next.note !== c.note) changes.push(tr(ctx.lang, `Note: ${next.note ?? "removed"}`, `नोट: ${next.note ?? "हटाउने"}`))
                 if (!changes.length) return { error: "nothing would change" }
                 return writeStep(ctx, updateCustomerDef, {
@@ -61,7 +65,7 @@ export const updateCustomerDef: MunshiWriteDef = {
                     payload: next,
                     title: tr(ctx.lang, `Change ${c.name}`, `${c.name} बदल्ने`),
                     lines: changes,
-                    args: { name: c.name, newName, dailyAmount, phone, bankAccountNo, note },
+                    args: { name: c.name, newName, dailyAmount, phone, bankAccountNo, schemeNo, note },
                     preview: `${c.name}: ${changes.join("; ")}`,
                 })
             },

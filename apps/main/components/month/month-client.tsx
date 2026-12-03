@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react"
 import Link from "@/components/app-link"
 import { toast } from "sonner"
-import { FileSpreadsheet, Printer, Share2 } from "lucide-react"
+import { ChevronRight, FileSpreadsheet, Printer, Share2 } from "lucide-react"
 import { cn } from "@repo/ui/lib/utils"
 import { toCsv } from "@repo/core/csv"
 import { downloadCsv } from "@repo/core/documents"
@@ -11,6 +11,7 @@ import { PageTop } from "@/components/shell/page-top"
 import { useI18n } from "@/lib/i18n"
 import { fetchMonthReport, type MonthReport } from "@/actions/report.action"
 import { MonthPicker } from "./month-picker"
+import { ExportSheet, type ExportIntent } from "./export-sheet"
 import { ProgressiveList } from "@/components/progressive-list"
 import { isOnline } from "@/lib/offline/network"
 
@@ -27,6 +28,12 @@ export function MonthClient({
     const [report, setReport] = useState(initial)
     const [tab, setTab] = useState<"customers" | "days">("customers")
     const [pending, startTransition] = useTransition()
+    const [exportFor, setExportFor] = useState<ExportIntent | null>(null)
+    const [lastIntent, setLastIntent] = useState<ExportIntent>("pdf")
+    const openExport = (i: ExportIntent) => {
+        setLastIntent(i)
+        setExportFor(i)
+    }
 
     const change = (v: { year: number; month: number }) => {
         if (!isOnline()) return void toast(t("needsInternet"))
@@ -44,6 +51,7 @@ export function MonthClient({
     // Days before the first collection (a new account, a new route) are empty rows, not information.
     const firstActive = report.days.findIndex((d) => d.total > 0 || d.people > 0)
     const shownDays = firstActive < 0 ? [] : report.days.slice(firstActive).reverse()
+    const openCashDays = report.days.filter((d) => d.cashDiff).length
 
     const summaryText = () => {
         const lines = [
@@ -104,21 +112,25 @@ export function MonthClient({
                         </p>
                     )}
                     <div className="mt-4 grid grid-cols-3 gap-2">
-                        <Link
-                            href={`/print/month?y=${report.year}&m=${report.month}`}
-                            target="_blank"
-                            className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold"
-                        >
+                        <button type="button" onClick={() => openExport("pdf")} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold">
                             <Printer className="h-5 w-5" /> PDF
-                        </Link>
-                        <button type="button" onClick={share} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold">
-                            <Share2 className="h-5 w-5" /> {t("share")}
                         </button>
-                        <button type="button" onClick={exportCsv} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold">
+                        <button type="button" onClick={() => openExport("share")} className="flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold">
+                            <Share2 className="h-5 w-5 shrink-0" /> <span className="truncate">{t("share")}</span>
+                        </button>
+                        <button type="button" onClick={() => openExport("csv")} className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-paper/10 text-[13px] font-semibold">
                             <FileSpreadsheet className="h-5 w-5" /> CSV
                         </button>
                     </div>
                 </section>
+                <ExportSheet
+                    open={exportFor !== null}
+                    onOpenChange={(o) => !o && setExportFor(null)}
+                    report={report}
+                    intent={lastIntent}
+                    onRegisterCsv={exportCsv}
+                    onShareSummary={share}
+                />
 
                 <div className="grid grid-cols-2 rounded-2xl bg-paper-2 p-1 text-[14px] font-semibold">
                     {(["customers", "days"] as const).map((k) => (
@@ -156,6 +168,17 @@ export function MonthClient({
                         )}
                     />
                 ) : (
+                    <>
+                    <Link
+                        href="/cash-differences?from=month"
+                        className="flex h-12 items-center justify-between gap-3 rounded-2xl bg-card px-4 text-[15px] font-semibold text-ink ring-1 ring-line active:bg-paper-2"
+                    >
+                        <span className="min-w-0 truncate">{t("cashDiffTitle")}</span>
+                        <span className="flex shrink-0 items-center gap-1 text-[13px] font-medium text-ink-3">
+                            {openCashDays > 0 && <span className="rounded-full bg-flag-soft px-2 py-0.5 text-[#8a5a08]">{t("cashDiffOpenDays", { count: num(openCashDays) })}</span>}
+                            <ChevronRight className="h-4 w-4" />
+                        </span>
+                    </Link>
                     <ProgressiveList
                         items={shownDays}
                         getKey={(d) => d.date}
@@ -163,12 +186,19 @@ export function MonthClient({
                         className={cn(pending && "opacity-60")}
                         empty={<p className="px-4 py-8 text-center text-[14px] text-ink-3">-</p>}
                         render={(d) => (
-                            <div className="px-4 py-2.5">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-[14px] text-ink">
+                            <Link href={`/today/finish?date=${d.date}&from=month`} className="block px-4 py-2.5 active:bg-paper-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="min-w-0 truncate text-[14px] text-ink">
                                         {date(d.date)} <span className="text-ink-3">· {weekday(d.date)}</span>
                                     </span>
-                                    <span className="text-[14px] font-semibold text-ink tabular">{money(d.total)}</span>
+                                    <span className="flex shrink-0 items-center gap-2">
+                                        {d.cashDiff ? (
+                                            <span className="rounded-full bg-flag-soft px-2 py-0.5 text-[11px] font-semibold text-[#8a5a08] tabular">
+                                                {d.cashDiff < 0 ? t("short", { amount: money(-d.cashDiff) }) : t("over", { amount: money(d.cashDiff) })}
+                                            </span>
+                                        ) : null}
+                                        <span className="text-[14px] font-semibold text-ink tabular">{money(d.total)}</span>
+                                    </span>
                                 </div>
                                 <div className="mt-1.5 flex items-center gap-2">
                                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-paper-2">
@@ -176,9 +206,10 @@ export function MonthClient({
                                     </div>
                                     <span className="w-10 text-right text-[12px] text-ink-3 tabular">{num(d.people)}</span>
                                 </div>
-                            </div>
+                            </Link>
                         )}
                     />
+                    </>
                 )}
             </div>
         </>

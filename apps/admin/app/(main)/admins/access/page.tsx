@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { getAdminUsers, updateAdminPermissions, updateAdminStatus } from "@/actions/admin.action"
 import { Shield, Check, X, Settings } from "lucide-react"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { toast } from "@repo/ui/components/ui/sonner"
 import { cn } from "@repo/ui/lib/utils"
 import { roleColors } from "@/types/admin"
@@ -123,7 +123,7 @@ export default function AdminAccessPage() {
 
                 {loading ? (
                     <div className="flex items-center justify-center py-16">
-                        <DotmSquare11 size={32} dotSize={3} speed={1.5} />
+                        <Spinner size={32} />
                     </div>
                 ) : admins.length === 0 ? (
                     <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-12 text-center">
@@ -242,7 +242,7 @@ export default function AdminAccessPage() {
                                     <button onClick={() => { setPendingAction({ type: "save" }); setDialogOpen(true) }} disabled={savingId === selected.id}
                                         className="inline-flex items-center gap-2 px-4 py-2 text-sm rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 disabled:opacity-50 cursor-pointer">
                                         {savingId === selected.id
-                                            ? <><DotmSquare11 size={16} dotSize={2} speed={1.5} />Saving...</>
+                                            ? <><Spinner size={16} />Saving...</>
                                             : <><Settings className="w-4 h-4" />Save Changes</>
                                         }
                                     </button>

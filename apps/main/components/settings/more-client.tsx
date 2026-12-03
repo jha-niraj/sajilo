@@ -14,7 +14,7 @@ import { useI18n } from "@/lib/i18n"
 import { displayPhone } from "@/lib/phone"
 import { idb } from "@/lib/offline/store"
 import { prefetchLogin, signOutNow } from "@/lib/sign-out"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { flush } from "@/lib/offline/sync"
 
 export function MoreClient({ name, phone, photo }: { name: string; phone: string | null; photo: string | null }) {
@@ -62,7 +62,7 @@ export function MoreClient({ name, phone, photo }: { name: string; phone: string
                         disabled={leaving}
                         className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-paper-2 px-3.5 text-[14px] font-semibold text-miss active:bg-line disabled:opacity-60"
                     >
-                        {leaving ? <DotmSquare11 size={16} dotSize={2} /> : <LogOut className="h-4 w-4" />} {t("signOut")}
+                        {leaving ? <Spinner size={16} /> : <LogOut className="h-4 w-4" />} {t("signOut")}
                     </button>
                 </div>
 

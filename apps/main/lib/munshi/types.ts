@@ -18,6 +18,7 @@ export type ProposalKind =
     | "recharge_count"
     | "recharge_payback"
     | "recharge_undo"
+    | "settle_cash"
 
 /** An action Munshi wants to take. Nothing changes until he confirms it on screen (or says yes). */
 export interface Proposal {

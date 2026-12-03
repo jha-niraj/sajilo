@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     if (!session) return NextResponse.json({ error: "unauthorized" }, { status: 401 })
     const collectorId = session.user.id
     const settings = await getSettings(collectorId)
-    const base = { collectorId, today: nepalToday(), lang: settings.language === "ne" ? ("ne" as const) : ("en" as const), userName: session.user.name ?? "" }
+    const base = { collectorId, today: nepalToday(), lang: settings.language === "ne" ? ("ne" as const) : ("en" as const), appLang: settings.language, userName: session.user.name ?? "" }
 
     if (!munshiModel()) return fail("no_llm")
 

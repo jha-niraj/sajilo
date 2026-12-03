@@ -94,9 +94,17 @@ export function BottomNav({ activePath }: { activePath?: string } = {}) {
     }, [])
 
     // A customer's page belongs to the tab it was opened from, like its back link (customers/[id]/page.tsx).
-    const [from, setFrom] = useState<string | null>(null)
-    useEffect(() => setFrom(new URLSearchParams(window.location.search).get("from")), [pathname])
-    const navPath = !pathname.startsWith("/customers/") ? pathname : from === "today" ? "/today" : from === "month" ? "/month" : "/manage"
+    // In-app, that is the last page that was not a customer's: known in the same render, while ?from= is
+    // only read after paint and a stale value from an earlier visit lit the wrong tab. ?from= covers a cold load.
+    const onCustomer = pathname.startsWith("/customers/")
+    const [lastTab, setLastTab] = useState<string | null>(null)
+    if (!onCustomer && lastTab !== pathname) setLastTab(pathname)
+    const [from, setFrom] = useState<string | null>(() => new URLSearchParams(activePath?.split("?")[1] ?? "").get("from"))
+    useEffect(() => {
+        if (onCustomer && activePath === undefined) setFrom(new URLSearchParams(window.location.search).get("from"))
+    }, [pathname, onCustomer, activePath])
+    const fromTab = from === "today" ? "/today" : from === "month" ? "/month" : null
+    const navPath = !onCustomer ? pathname : (lastTab ?? fromTab ?? "/manage")
     const isActive = (match: string[]) => match.some((m) => navPath === m || navPath.startsWith(m + "/"))
     const munshiActive = pathname.startsWith("/munshi")
     const items = [...LEFT, null, ...RIGHT]

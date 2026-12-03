@@ -36,8 +36,10 @@ export function useDay(date: string) {
     const reload = useCallback(async () => {
         setLoading(true)
         const res = await refreshDay(date)
-        if (!res) await ensureLocalDay(date)
-        setFailed(res === null && isOnline())
+        // A past day is never made up from another day's copy: its real ticks would show as not paid.
+        const past = date < toNepalDateStr()
+        if (!res && !past) await ensureLocalDay(date)
+        setFailed(res === null && (isOnline() || past))
         setLoading(false)
     }, [date])
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Settings, Save, Check, RefreshCw, Database } from "lucide-react"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { getSystemSettings, updateSystemSetting, getSystemHealth, clearCache } from "@/actions/system.action"
 import { toast } from "@repo/ui/components/ui/sonner"
 import { Input } from "@repo/ui/components/ui/input"
@@ -96,7 +96,7 @@ export default function SystemSettingsPage() {
                         disabled={clearingCache}
                         className="flex items-center gap-2 px-3 py-1.5 text-sm border border-neutral-200 dark:border-neutral-800 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800 transition-colors disabled:opacity-50"
                     >
-                        {clearingCache ? <DotmSquare11 size={14} dotSize={2} speed={1.2} /> : <RefreshCw className="w-4 h-4" />}
+                        {clearingCache ? <Spinner size={14} /> : <RefreshCw className="w-4 h-4" />}
                         Clear Cache
                     </button>
                 </div>
@@ -180,7 +180,7 @@ export default function SystemSettingsPage() {
                                 )}
                             >
                                 {saving === setting.key ? (
-                                    <DotmSquare11 size={14} dotSize={2} speed={1.2} />
+                                    <Spinner size={14} />
                                 ) : savedKeys.has(setting.key) ? (
                                     <Check className="w-4 h-4" />
                                 ) : (

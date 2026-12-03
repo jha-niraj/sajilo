@@ -131,7 +131,7 @@ export function ManageClient({ initial, today }: { initial: CustomerRow[]; today
                             {stopped.map((c) => (
                                 <li key={c.id}>
                                     <Link
-                                        href={`/customers/${c.id}`}
+                                        href={`/customers/${c.id}?from=manage`}
                                         className="flex w-full items-center justify-between gap-3 rounded-2xl bg-paper-2 px-4 py-3 text-left text-ink-3"
                                     >
                                         <span className="min-w-0 truncate text-[15px]">{c.name}</span>
@@ -238,7 +238,7 @@ function SortableRow({
                     {inner}
                 </button>
             ) : (
-                <Link href={`/customers/${c.id}`} className={rowCls}>
+                <Link href={`/customers/${c.id}?from=manage`} className={rowCls}>
                     {inner}
                 </Link>
             )}

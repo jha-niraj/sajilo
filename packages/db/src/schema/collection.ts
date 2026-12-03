@@ -17,6 +17,8 @@ export const customer = pgTable(
         name: text('name').notNull(),
         phone: text('phone'),
         bankAccountNo: text('bank_account_no'),
+        // The bank's scheme number for this account (योजना on the deposit form, e.g. 78).
+        schemeNo: text('scheme_no'),
         defaultAmount: integer('default_amount').notNull(),
         routeOrder: integer('route_order').notNull(),
         startDate: date('start_date', { mode: 'string' }).notNull(),
@@ -93,4 +95,27 @@ export const collectionEntry = pgTable(
         uniqueIndex('collection_entry_customer_date_uq').on(t.customerId, t.date),
         index('collection_entry_collector_date_idx').on(t.collectorId, t.date),
     ],
+)
+
+// How he settled a day whose counted cash did not match what the book says (a "cash difference").
+// The difference itself is never stored: it is counted - collected + settlements, so fixing an entry
+// on that day clears it without a row here.
+export const cashSettlement = pgTable(
+    'cash_settlement',
+    {
+        id: text('id')
+            .primaryKey()
+            .$defaultFn(() => crypto.randomUUID()),
+        collectorId: text('collector_id')
+            .notNull()
+            .references(() => user.id, { onDelete: 'cascade' }),
+        date: date('date', { mode: 'string' }).notNull(),
+        // Signed rupees added to the counted cash: +50 = "I found Rs 50" / "paid Rs 50 from my pocket".
+        amount: integer('amount').notNull(),
+        how: text('how').$type<'found' | 'own_pocket' | 'other'>().notNull(),
+        note: text('note'),
+        clientOpId: text('client_op_id'),
+        createdAt: timestamp('created_at').notNull().defaultNow(),
+    },
+    (t) => [index('cash_settlement_collector_date_idx').on(t.collectorId, t.date)],
 )

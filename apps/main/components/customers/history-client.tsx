@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import Link from "@/components/app-link"
 import { Pencil, Phone } from "lucide-react"
@@ -27,7 +27,7 @@ function toneOf(d: CustomerHistoryDay | undefined, ad: string, today: string): T
 }
 
 const TONE_CLASS: Record<Tone, string> = {
-    paid: "bg-paid text-white",
+    paid: "bg-paid-soft text-paid ring-1 ring-paid/25",
     late: "bg-late text-white",
     miss: "bg-miss-soft text-miss ring-1 ring-miss/30",
     part: "bg-flag-soft text-[#8a5a08] ring-1 ring-flag/40",
@@ -82,6 +82,10 @@ export function HistoryClient({
     }
 
     const pickedDay = picked ? byDate.get(picked) : undefined
+    const dayCard = useRef<HTMLElement>(null)
+    useEffect(() => {
+        if (picked) dayCard.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+    }, [picked])
 
     return (
         <>
@@ -143,7 +147,7 @@ export function HistoryClient({
                         })}
                     </div>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[13px] text-ink-2">
-                        <Legend className="bg-paid" label={t("paid")} />
+                        <Legend className="bg-paid-soft ring-1 ring-paid/25" label={t("paid")} />
                         <Legend className="bg-late" label={t("paidLate")} />
                         <Legend className="bg-miss-soft ring-1 ring-miss/30" label={t("missed")} />
                         <Legend className="bg-paper-2" label={t("holiday")} />
@@ -151,7 +155,7 @@ export function HistoryClient({
                 </section>
 
                 {pickedDay && (
-                    <section className="rounded-[22px] bg-card p-4 ring-1 ring-line">
+                    <section ref={dayCard} className="scroll-mb-28 rounded-[22px] bg-card p-4 ring-1 ring-line">
                         <p className="text-[16px] font-semibold text-ink">{date(pickedDay.date, true)}</p>
                         <div className="mt-2 space-y-1 text-[15px] text-ink-2">
                             <Row label={t("todaysPart")} value={money(pickedDay.expected)} />
@@ -186,6 +190,12 @@ export function HistoryClient({
                         {h.customer.bankAccountNo && (
                             <p className="text-ink-2">
                                 {t("bankAccount")}: <span className="font-semibold text-ink">{h.customer.bankAccountNo}</span>
+                                {h.customer.schemeNo && (
+                                    <>
+                                        {" · "}
+                                        {t("schemeNo")}: <span className="font-semibold text-ink">{h.customer.schemeNo}</span>
+                                    </>
+                                )}
                             </p>
                         )}
                         <p className="text-ink-3">

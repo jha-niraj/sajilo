@@ -8,7 +8,7 @@ import { useConfirm } from "@repo/ui/components/ui/use-confirm"
 import { ScrollArea } from "@repo/ui/components/ui/scroll-area"
 import { cn } from "@repo/ui/lib/utils"
 import { adToBs, toNepaliDigits } from "@repo/calendar"
-import { PageTop } from "@/components/shell/page-top"
+import { SyncPill } from "@/components/shell/sync-pill"
 import { DayPicker } from "@/components/day-picker"
 import { BottomSheet } from "@/components/bottom-sheet"
 import { useI18n } from "@/lib/i18n"
@@ -205,20 +205,60 @@ export function RechargeClient({ initial }: { initial: RechargeData }) {
 
     return (
         <>
-            <PageTop
-                title={t("rcTitle")}
-                subtitle={
+            <header className="no-print sticky top-[var(--offline-bar,0px)] z-30 bg-paper/95 px-4 pb-2.5 pt-safe backdrop-blur">
+                <div className="flex h-12 items-center gap-1 pt-1">
+                    <h1 className="min-w-0 truncate text-[21px] font-semibold leading-tight tracking-[-0.01em] text-ink">{t("rcTitle")}</h1>
+                    <SyncPill />
                     <DayPicker value={day} onChange={setDay} max={data.today}>
-                        <button type="button" className="-ml-1 mt-0.5 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[15px] text-ink-2 transition-colors active:bg-paper-2">
-                            <CalendarDays className="h-4 w-4 text-saffron" />
-                            {weekday(day)}, {date(day, true)}
+                        <button
+                            type="button"
+                            aria-label={`${weekday(day)}, ${date(day, true)}`}
+                            className={cn(
+                                "-mr-2 ml-auto inline-flex h-10 shrink-0 items-center gap-1 rounded-full px-2 text-[14px] font-medium transition-colors active:bg-paper-2",
+                                isToday ? "text-ink-2" : "text-late",
+                            )}
+                        >
+                            <CalendarDays className={cn("h-4 w-4", isToday ? "text-saffron" : "text-late")} />
+                            <span className="tabular">{date(day)}</span>
                             <ChevronDown className="h-4 w-4 text-ink-3" />
                         </button>
                     </DayPicker>
-                }
-            />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                    <div className="grid grid-cols-2 rounded-full bg-paper-2 p-1">
+                        {PROVIDERS.map((p) => (
+                            <button
+                                key={p}
+                                type="button"
+                                onClick={() => setPool(poolOf(p, stock))}
+                                aria-pressed={provider === p}
+                                className={cn(
+                                    "inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-3 text-[14px] font-semibold transition-colors",
+                                    provider === p ? "bg-ink text-paper" : "text-ink-2",
+                                )}
+                            >
+                                <span className={cn("h-2 w-2 rounded-full", PROVIDER_DOT[p])} />
+                                {PROVIDER_NAME[p]}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="grid grid-cols-2 rounded-full bg-paper-2 p-1">
+                        {STOCKS.map((s) => (
+                            <button
+                                key={s}
+                                type="button"
+                                onClick={() => setPool(poolOf(provider, s))}
+                                aria-pressed={stock === s}
+                                className={cn("h-9 whitespace-nowrap rounded-full px-3 text-[14px] font-semibold transition-colors", stock === s ? "bg-card text-ink shadow-sm" : "text-ink-3")}
+                            >
+                                {s === "eload" ? t("rcEload") : t("rcCard")}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </header>
 
-            <div className={cn("space-y-4 px-4 pb-6 pt-3 transition-opacity", loading && "opacity-60")}>
+            <div className={cn("space-y-4 px-4 pb-6 pt-2 transition-opacity", loading && "opacity-60")}>
                 {!isToday && (
                     <div className="flex items-center justify-between gap-3 rounded-2xl bg-late-soft px-4 py-3 text-late">
                         <span className="min-w-0 text-[14px] font-medium">{t("rcAddingTo", { date: date(day, true) })}</span>
@@ -227,37 +267,6 @@ export function RechargeClient({ initial }: { initial: RechargeData }) {
                         </button>
                     </div>
                 )}
-
-                <div className="flex items-center gap-2">
-                    {PROVIDERS.map((p) => (
-                        <button
-                            key={p}
-                            type="button"
-                            onClick={() => setPool(poolOf(p, stock))}
-                            aria-pressed={provider === p}
-                            className={cn(
-                                "inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold transition-colors",
-                                provider === p ? "bg-ink text-paper" : "bg-card text-ink-2 ring-1 ring-line active:bg-paper-2",
-                            )}
-                        >
-                            <span className={cn("h-2 w-2 rounded-full", PROVIDER_DOT[p])} />
-                            {PROVIDER_NAME[p]}
-                        </button>
-                    ))}
-                    <div className="ml-auto grid grid-cols-2 rounded-full bg-paper-2 p-1">
-                        {STOCKS.map((s) => (
-                            <button
-                                key={s}
-                                type="button"
-                                onClick={() => setPool(poolOf(provider, s))}
-                                aria-pressed={stock === s}
-                                className={cn("h-8 rounded-full px-3 text-[14px] font-semibold transition-colors", stock === s ? "bg-card text-ink shadow-sm" : "text-ink-3")}
-                            >
-                                {s === "eload" ? t("rcEload") : t("rcCard")}
-                            </button>
-                        ))}
-                    </div>
-                </div>
 
                 <section className="rounded-[22px] bg-ink p-4 text-paper">
                     <p className="text-[14px] text-paper/70">{what}</p>
@@ -632,7 +641,7 @@ function EntryRow({
                 </span>
             </span>
             {amount && <span className={cn("shrink-0 text-[15px] font-semibold tabular", tone)}>{amount}</span>}
-            <button type="button" onClick={onRemove} aria-label={t("delete")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 active:bg-paper-2">
+            <button type="button" onClick={onRemove} aria-label={t("delete")} className="flex -mr-1 h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 active:bg-paper-2">
                 <X className="h-4 w-4" />
             </button>
         </li>

@@ -9,7 +9,7 @@ import {
     Shield, BadgeCheck, KeyRound, Mail, User, Lock, Eye, EyeOff, Camera
 } from "lucide-react"
 import { InlineLoader } from "@repo/ui/components/ui/loader"
-import { DotmSquare11 } from "@repo/ui/components/ui/dotm-square-11"
+import { Spinner } from "@repo/ui/components/ui/spinner"
 import { toast } from "@repo/ui/components/ui/sonner"
 import type { AdminUser } from "@/types/admin"
 import { Label } from "@repo/ui/components/ui/label"
@@ -349,7 +349,7 @@ export default function AdminProfilePage() {
                             disabled={changing}
                             className="cursor-pointer w-full py-2.5 text-sm font-medium text-white bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 rounded-lg disabled:opacity-50 flex items-center justify-center gap-2"
                         >
-                            {changing ? <><DotmSquare11 size={14} dotSize={2} speed={1.2} /> Saving...</> : "Change Password"}
+                            {changing ? <><Spinner size={14} /> Saving...</> : "Change Password"}
                         </button>
                     </form>
                 </div>

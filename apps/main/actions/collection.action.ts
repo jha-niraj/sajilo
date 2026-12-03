@@ -7,7 +7,7 @@ import { customer } from "@repo/db/schema"
 import { adToBs, bsMonthRange } from "@repo/calendar"
 import { actionCollectorId } from "@/lib/session"
 import { nepalToday } from "@/lib/today"
-import { applyOps, entriesUpTo, getDaySnapshot, setDayLock } from "@/lib/collection/server"
+import { applyOps, entriesUpTo, getDaySnapshot, setDayLock, unlockDay } from "@/lib/collection/server"
 import { buildLedger, isPaidLate } from "@/lib/money/ledger"
 import type { ApplyOpsResult, DaySnapshot, MarkOp } from "@/lib/collection/types"
 
@@ -31,7 +31,7 @@ export async function closeDay(date: string, countedCash: number | null) {
 
 export async function reopenDay(date: string) {
     const collectorId = await actionCollectorId()
-    await setDayLock(collectorId, date, null, false)
+    await unlockDay(collectorId, date)
     return { ok: true }
 }
 
@@ -91,6 +91,7 @@ export async function fetchCustomerHistory(customerId: string, year?: number, mo
             name: c.name,
             phone: c.phone,
             bankAccountNo: c.bankAccountNo,
+            schemeNo: c.schemeNo,
             defaultAmount: c.defaultAmount,
             startDate: c.startDate,
             isActive: c.isActive,

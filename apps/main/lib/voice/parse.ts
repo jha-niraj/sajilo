@@ -51,8 +51,10 @@ export type Parsed =
 
 const set = (...w: string[]) => new Set(w)
 
-const YES = set("haan", "han", "ha", "haa", "hn", "hm", "hmm", "ho", "hunchha", "huncha", "hunxa", "thik", "theek", "thick", "sahi", "ok", "okay", "yes", "yeah", "ji", "jee", "bilkul", "save", "confirm", "hai", "chha", "chhai", "achhi", "hau", "हाँ", "हां", "हा", "हो", "जी", "ठीक", "ठिक", "सही", "हुन्छ", "छ", "छै", "अछि", "बिल्कुल", "हँ")
-const NO = set("nahi", "nahin", "nai", "naa", "na", "no", "nope", "hoina", "hoena", "galat", "mat", "nako", "naai", "नहीं", "नही", "होइन", "नाइ", "नै", "गलत", "ना")
+const YES = set("haan", "han", "ha", "haa", "hn", "hm", "hmm", "ho", "hunchha", "huncha", "hunxa", "thik", "theek", "thick", "sahi", "ok", "okay", "yes", "yeah", "ji", "jee", "bilkul", "save", "confirm", "hai", "chha", "chhai", "achhi", "hau", "हाँ", "हां", "हा", "हो", "जी", "ठीक", "ठिक", "सही", "हुन्छ", "छ", "छै", "अछि", "बिल्कुल", "हँ",
+    "garnus", "garnuhos", "gara", "garidinus", "gardinus", "hus", "huss", "hasta", "सेभ", "गर", "गर्नुस्", "गर्नुहोस्", "गरिदिनुस्", "हस्")
+const NO = set("nahi", "nahin", "nai", "naa", "na", "no", "nope", "hoina", "hoena", "galat", "mat", "nako", "naai", "नहीं", "नही", "होइन", "नाइ", "नै", "गलत", "ना",
+    "nagarnus", "nagara", "pardaina", "chahidaina", "chaidaina", "नगर्नुस्", "नगर", "पर्दैन", "चाहिँदैन")
 const UNDO = set("galti", "galati", "galt", "undo", "hatau", "hatao", "hataunu", "mitau", "mitao", "गल्ती", "गलती", "हटाऊ", "हटाओ", "हटाउ", "मेटाऊ")
 
 const WHO = set("kisne", "kisle", "kasle", "kasko", "kaun", "kon", "kun", "kone", "ke", "who", "किसने", "कसले", "कौन", "कुन", "के", "केकर", "कोन")
