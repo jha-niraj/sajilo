@@ -92,6 +92,8 @@ function matchCustomer(name: string, customers: CustomerRow[]): string {
     return partial?.id ?? ""
 }
 
+const MONEY_FIELDS: ScanField[] = ["account", "amount", "scheme"]
+
 export function ScanClient({
     initialKind,
     initialId,
@@ -296,7 +298,10 @@ export function ScanClient({
         for (const c of checks[i] ?? []) f.set(c.field, t(CHECK_LABEL[c.reason]))
         return f
     })
-    const needsCheck = (i: number) => !rows[i]!.ok && (rows[i]!.low || flags[i]!.size > 0)
+    // On a customer list only money fields hold him up (his worry: wrong account numbers and amounts);
+    // a doubtful name or date is still marked on its field, but does not count as a row to check.
+    const needsCheck = (i: number) =>
+        !rows[i]!.ok && (kind === "customers" ? [...flags[i]!.keys()].some((f) => MONEY_FIELDS.includes(f)) : rows[i]!.low || flags[i]!.size > 0)
     const toCheck = rows.filter((_, i) => needsCheck(i)).length
     const lastJump = useRef(-1)
     const nextToCheck = () => {
@@ -548,9 +553,20 @@ export function ScanClient({
                 {phase === "failed" && (
                     <div className="rounded-[22px] bg-miss-soft p-6 text-center text-miss">
                         <p className="text-[15px] font-medium">{t("scanFailed")}</p>
-                        <button type="button" onClick={reset} className="mt-4 rounded-2xl bg-ink px-6 py-3 font-semibold text-paper">
-                            {t("tryAgain")}
-                        </button>
+                        <div className="mt-4 flex flex-wrap justify-center gap-2">
+                            {scanId && preview && (
+                                <button type="button" onClick={() => void readAgain()} className="rounded-2xl bg-ink px-6 py-3 font-semibold text-paper">
+                                    {t("scanReadAgain")}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={reset}
+                                className={cn("rounded-2xl px-6 py-3 font-semibold", scanId && preview ? "bg-card text-ink ring-1 ring-line" : "bg-ink text-paper")}
+                            >
+                                {t("tryAgain")}
+                            </button>
+                        </div>
                     </div>
                 )}
 

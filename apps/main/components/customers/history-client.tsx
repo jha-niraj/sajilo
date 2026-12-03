@@ -28,7 +28,7 @@ function toneOf(d: CustomerHistoryDay | undefined, ad: string, today: string): T
 
 const TONE_CLASS: Record<Tone, string> = {
     paid: "bg-paid-soft text-paid ring-1 ring-paid/25",
-    late: "bg-late text-white",
+    late: "bg-late-soft text-late ring-1 ring-late/30",
     miss: "bg-miss-soft text-miss ring-1 ring-miss/30",
     part: "bg-flag-soft text-[#8a5a08] ring-1 ring-flag/40",
     holiday: "bg-paper-2 text-ink-3",
@@ -148,7 +148,7 @@ export function HistoryClient({
                     </div>
                     <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 px-1 text-[13px] text-ink-2">
                         <Legend className="bg-paid-soft ring-1 ring-paid/25" label={t("paid")} />
-                        <Legend className="bg-late" label={t("paidLate")} />
+                        <Legend className="bg-late-soft ring-1 ring-late/30" label={t("paidLate")} />
                         <Legend className="bg-miss-soft ring-1 ring-miss/30" label={t("missed")} />
                         <Legend className="bg-paper-2" label={t("holiday")} />
                     </div>
@@ -158,7 +158,7 @@ export function HistoryClient({
                     <section ref={dayCard} className="scroll-mb-28 rounded-[22px] bg-card p-4 ring-1 ring-line">
                         <p className="text-[16px] font-semibold text-ink">{date(pickedDay.date, true)}</p>
                         <div className="mt-2 space-y-1 text-[15px] text-ink-2">
-                            <Row label={t("todaysPart")} value={money(pickedDay.expected)} />
+                            <Row label={pickedDay.date === today ? t("todaysPart") : t("thatDaysPart")} value={money(pickedDay.expected)} />
                             <Row label={t("received")} value={money(pickedDay.received)} />
                             {pickedDay.toOldDays > 0 && <Row label={t("toOldDays")} value={money(pickedDay.toOldDays)} tone="late" />}
                             {pickedDay.paidLate && pickedDay.settledOn && (

@@ -153,6 +153,7 @@ const en = {
     // amount sheet
     howMuch: "How much did {name} give?",
     todaysPart: "Today",
+    thatDaysPart: "That day",
     oldDuePart: "Old due ({days} days)",
     oldDuePartOne: "Old due (1 day)",
     extraPart: "Extra (advance)",
@@ -729,6 +730,7 @@ const ne: Record<DictKey, string> = {
 
     howMuch: "{name} ले कति दिनुभयो?",
     todaysPart: "आजको",
+    thatDaysPart: "त्यो दिनको",
     oldDuePart: "पुरानो बाँकी ({days} दिन)",
     oldDuePartOne: "पुरानो बाँकी (१ दिन)",
     extraPart: "बढी (अग्रिम)",

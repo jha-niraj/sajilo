@@ -133,15 +133,29 @@ export async function pollScan(id: string): Promise<ScanState> {
         if (!claimed) return { ...base, status: "structuring" }
         const photo = await loadPhoto(job.r2Key, job.imageMime)
         const result = await structureScan(job.kind, text, nepalToday(), collectorId, id, photo)
-        await db
-            .update(scanJob)
-            .set({ result, status: "review", draft: null, error: null })
-            .where(and(eq(scanJob.id, id), eq(scanJob.error, `${CLAIM}${now}`)))
+        // The reading cost a minute of the model's time: a database blip right after it must not throw it away.
+        await retry(() =>
+            db
+                .update(scanJob)
+                .set({ result, status: "review", draft: null, error: null })
+                .where(and(eq(scanJob.id, id), eq(scanJob.error, `${CLAIM}${now}`))),
+        )
         return { ...base, status: "review", result, rawText: text, draft: null }
     } catch (e) {
         const error = e instanceof Error ? e.message : String(e)
         await db.update(scanJob).set({ status: "failed", error }).where(eq(scanJob.id, id))
         return { ...base, status: "failed", error }
+    }
+}
+
+async function retry<T>(run: () => Promise<T>, tries = 4): Promise<T> {
+    for (let i = 1; ; i++) {
+        try {
+            return await run()
+        } catch (e) {
+            if (i >= tries) throw e
+            await new Promise((r) => setTimeout(r, 1500 * i))
+        }
     }
 }
 

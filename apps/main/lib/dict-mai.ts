@@ -145,6 +145,7 @@ export const mai: Record<DictKey, string> = {
     // amount sheet
     howMuch: "{name} katek delak?",
     todaysPart: "Aaj",
+    thatDaysPart: "Oo din",
     oldDuePart: "Purana baki ({days} din)",
     oldDuePartOne: "Purana baki (1 din)",
     extraPart: "Beshi (agrim)",

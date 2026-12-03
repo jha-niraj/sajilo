@@ -1,6 +1,6 @@
 # Phase 7 - after the first demo to my father (3 Dec 2026)
 
-Status: planned, not built.
+Status: built (6a0df34), final pass done 3 Dec 2026.
 
 ## Decisions
 | Topic | Decision |
